@@ -1,0 +1,25 @@
+@page "/profile/{id}"
+@inject WebDatabase WebDatabase
+@{
+    if (!long.TryParse((string)RouteData.Values["id"]!, out long userId))
+    {
+        ViewData["Title"] = "Profile Viewer";
+        StatusCode(404);
+        return;
+    }
+
+    WebDbUser? webDbUser = WebDatabase.Users.Find(userId);
+    if (webDbUser == null)
+    {
+        ViewData["Title"] = "Profile Viewer";
+        StatusCode(404);
+    }
+    else
+    {
+        ViewData["Title"] = webDbUser.Username + "'s profile";
+    }
+}
+
+<div>
+    <p>Very good pricavy</p>
+</div>

@@ -1,0 +1,54 @@
+﻿@inject WebDatabase WebDatabase
+@{
+    WebAuthentication.ExpandExpiryDateForAkaIntermediateValidation(WebDatabase, Context);
+    WebAuthentication authentication = WebAuthentication.GetForRequest(WebDatabase, Context.Request);
+}
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] - NetBlox</title>
+    <link rel="stylesheet" href="/res/css/main.css"/>
+    <script type="importmap"></script>
+</head>
+<body>
+    <header>
+        <div class="netblox-header-container">
+            <a class="netblox-hoverbg-link netblox-undecorated-link netblox-header-superlink netblox-bold" href="/">NetBlox</a>
+            <a class="netblox-hoverbg-link netblox-undecorated-link netblox-header-superlink" href="/games">Games</a>
+            <a class="netblox-hoverbg-link netblox-undecorated-link netblox-header-superlink" href="/catalog">Catalog</a>
+            <a class="netblox-hoverbg-link netblox-undecorated-link netblox-header-superlink" href="/library">Library</a>
+            @if (!authentication.IsGuest)
+            {
+                <a class="netblox-hoverbg-link netblox-undecorated-link netblox-header-superlink" href="/profile/@authentication.UserId">@authentication.DbUser.Username</a>
+            }
+        </div>
+    </header>
+    <div class="netblox-container">
+        <main>
+            @RenderBody()
+        </main>
+    </div>
+    <footer>
+        <div class="netblox-footer-container">
+            <div class="netblox-column">
+                <span><b><i>The NetBlox Project</i></b></span>
+                <span>Copyright &copy; 2026. The NetBlox Project contributors</span>
+            </div>
+            <div class="netblox-column">
+                <a class="netblox-hoverbg-link netblox-undecorated-link" href="/about/project">About the Project</a>
+                <a class="netblox-hoverbg-link netblox-undecorated-link" href="/privacy">Privacy Policy</a>
+                <a class="netblox-hoverbg-link netblox-undecorated-link" href="/forum">Support Forum</a>
+                <a class="netblox-hoverbg-link netblox-undecorated-link" href="/report/bug">Report a Bug</a>
+            </div>
+            <div class="netblox-column">
+                <partial name="_SharedSearchBox"/>
+            </div>
+        </div>
+    </footer>
+
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

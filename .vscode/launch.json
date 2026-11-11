@@ -113,7 +113,13 @@
             "launchSettingsFilePath": "${workspaceFolder}/NBApiDumper/Properties/launchSettings.json",
             "launchSettingsProfile": "NBApiDumper",
             "preLaunchTask": "dotnet: build"
-        }
+        },
+        {
+            "name": "C#: NetBlox.Public.Web Debug",
+            "type": "dotnet",
+            "request": "launch",
+            "projectPath": "${workspaceFolder}/NetBlox.Public.Web/NetBlox.Public.Web.csproj",
+        },
     ],
     "compounds": [
         {
