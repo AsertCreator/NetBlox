@@ -386,7 +386,7 @@ public static class InstanceBridge
             if (childInstance != null)
                 return DynValue.NewUserData(PushUserData(GameManager, childInstance));
             
-            throw new ArgumentException("Couldn't find a property, method or child Instance named \"" + name + "\"");
+            throw new ArgumentException("Couldn't find a property, method or child Instance named \"" + name + "\" in " + thisInstance.GetFullName());
         }
         public bool SetIndex(Script script, object obj, DynValue index, DynValue value, bool isDirectIndexing)
         {
@@ -478,6 +478,8 @@ public static class InstanceBridge
                     if (instance == null)
                         throw new ScriptRuntimeException("Unable to create Instance of type \"" + className + "\"");
 
+                    gameManager.GameRegistry.SpeedThroughInitialization(instance);
+
                     return DynValue.NewUserData(PushUserData(gameManager, instance));
                 }
                 else if (args.Count == 2)
@@ -492,6 +494,7 @@ public static class InstanceBridge
                     if (instance == null)
                         throw new ScriptRuntimeException("Unable to create Instance of type \"" + className + "\"");
                     
+                    gameManager.GameRegistry.SpeedThroughInitialization(instance);
                     instance.Parent = gameManager.GameRegistry.GetLocalInstanceById(descriptor.Value);
 
                     return DynValue.NewUserData(PushUserData(gameManager, instance));
@@ -512,12 +515,19 @@ public static class InstanceBridge
     }
     public static UserData PushUserData(GameManager gameManager, Instance value)
     {
-        var obj = new InstanceBridgeDescriptor(value);
-        return UserData.Create(obj, obj).UserData;
+        return PushUserData(gameManager, value.InstanceID);
     }
     public static UserData PushUserData(GameManager gameManager, ulong value)
     {
+        UserData? userData = gameManager.LocalRuntimeCache.RetrieveFromCache(nameof(InstanceBridge), value);
+        if (userData != null)
+            return userData;
+
         var obj = new InstanceBridgeDescriptor(gameManager, value);
-        return UserData.Create(obj, obj).UserData;
+        userData = UserData.Create(obj, obj).UserData;
+
+        gameManager.LocalRuntimeCache.PutToCache(nameof(InstanceBridge), value, userData);
+
+        return userData;
     }
 }

@@ -65,6 +65,12 @@ public sealed class NPRespondInitialReplication : NetworkPacketHandler
             camera.CameraType = Structs.CameraType.Follow;
             camera.Parent = gm.RootModel.GetService<Workspace>();
 
+            Workspace workspace = gm.RootModel.GetService<Workspace>();
+            workspace.MainCamera = camera;
+
+            gm.RootModel.Loaded.Fire([]);
+            gm.PhysicsSolver?.CanRun = true;
+
             return SchedulerTaskResult.CompletedSuccess; 
         });
         task.Identity = Runtime.SecurityIdentity.SI_EngineNetworker;

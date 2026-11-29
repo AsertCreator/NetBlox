@@ -22,8 +22,26 @@ local function HandleCharacterRequest(player)
 
     player.Character = humanoid;
 end
+local function HandleCharacterSetWalkToPoint(player, walkToPoint)
+    if player.Character == nil then
+        return;
+    end
+
+    local humanoid = player.Character:FindFirstChild("Humanoid");
+
+    if humanoid == nil then
+        return;
+    end
+
+    humanoid.WalkToPoint = walkToPoint;
+end
 
 local CharacterRequestEvent = Instance.new("RemoteEvent");
 CharacterRequestEvent.Name = "CharacterRequestEvent";
 CharacterRequestEvent.Parent = CoreReplicatedStorage;
 CharacterRequestEvent.OnServerEvent:Connect(HandleCharacterRequest);
+
+local CharacterSetWalkToPointEvent = Instance.new("RemoteEvent");
+CharacterSetWalkToPointEvent.Name = "CharacterSetWalkToPointEvent";
+CharacterSetWalkToPointEvent.Parent = CoreReplicatedStorage;
+CharacterSetWalkToPointEvent.OnServerEvent:Connect(HandleCharacterSetWalkToPoint);

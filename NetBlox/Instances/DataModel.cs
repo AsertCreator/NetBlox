@@ -34,6 +34,9 @@ public class DataModel : ServiceProvider
     [NotReplicated]
     [ScriptCallable(RequiredLevel = SimpleSecurityCapabilityLevel.LocalUser, SetValueLevel = SimpleSecurityCapabilityLevel.RobloxEngine)]
     public string UniverseName { get; set; } = "";
+    
+    [ScriptCallable(RequiredLevel = SimpleSecurityCapabilityLevel.LocalUser)]
+    public LuaEvent Loaded { get; } = new LuaEvent();
 
     public override Instance? Parent
     {

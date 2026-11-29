@@ -181,7 +181,15 @@ public static class Vector3Bridge
     }
     public static UserData PushUserData(GameManager gameManager, Vector3 value)
     {
+        UserData? userData = gameManager.LocalRuntimeCache.RetrieveFromCache(nameof(Vector3Bridge), value);
+        if (userData != null)
+            return userData;
+
         var obj = new Vector3Descriptor(gameManager, value);
-        return UserData.Create(obj, obj).UserData;
+        userData = UserData.Create(obj, obj).UserData;
+
+        gameManager.LocalRuntimeCache.PutToCache(nameof(Vector3Bridge), value, userData);
+
+        return userData;
     }
 }

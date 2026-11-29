@@ -833,8 +833,12 @@ public class Instance : INotifyPropertyChanged
     {
         if (args.GameEvent.Id == GameEvent.EVENT_BEFORE_RENDER)
             OnBeforeRendering();
-        if (args.GameEvent.Id == GameEvent.EVENT_AFTER_RENDER)
+        else if (args.GameEvent.Id == GameEvent.EVENT_AFTER_RENDER)
             OnAfterRendering();
+        else if (args.GameEvent.Id == GameEvent.EVENT_BEFORE_PHYSICS)
+            OnBeforePhysics();
+        else if (args.GameEvent.Id == GameEvent.EVENT_AFTER_PHYSICS)
+            OnAfterPhysics();
     }
 
     public void OnPropertyChanged(string propertyName, object before, object after)

@@ -236,7 +236,15 @@ public static class BrickColorBridge
     }
     public static UserData PushUserData(GameManager gameManager, BrickColor value)
     {
+        UserData? userData = gameManager.LocalRuntimeCache.RetrieveFromCache(nameof(BrickColorBridge), value);
+        if (userData != null)
+            return userData;
+        
         var obj = new BrickColorDescriptor(gameManager, value);
-        return UserData.Create(obj, obj).UserData;
+        userData = UserData.Create(obj, obj).UserData;
+
+        gameManager.LocalRuntimeCache.PutToCache(nameof(BrickColorBridge), value, userData);
+
+        return userData;
     }
 }

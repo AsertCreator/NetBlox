@@ -130,7 +130,15 @@ public static class EnumValueBridge
     }
     public static UserData PushUserData(GameManager gameManager, EnumValue value)
     {
+        UserData? userData = gameManager.LocalRuntimeCache.RetrieveFromCache(nameof(EnumValueBridge), value);
+        if (userData != null)
+            return userData;
+
         var obj = new EnumValueDescriptor(value);
-        return UserData.Create(obj, obj).UserData;
+        userData = UserData.Create(obj, obj).UserData;
+
+        gameManager.LocalRuntimeCache.PutToCache(nameof(EnumValueBridge), value, userData);
+
+        return userData;
     }
 }

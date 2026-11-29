@@ -17,6 +17,8 @@ public class Workspace : Model
     [ScriptCallable(RequiredLevel = SimpleSecurityCapabilityLevel.LocalUser)]
     public float FallenPartsDestroyHeight { get; set; } = -50;
     [ScriptCallable(RequiredLevel = SimpleSecurityCapabilityLevel.LocalUser)]
+    public Camera? MainCamera { get; set; }
+    [ScriptCallable(RequiredLevel = SimpleSecurityCapabilityLevel.LocalUser)]
     public AutoJointsMode AutoJointsMode { get; set; }
 
     public override string ClassName => nameof(Workspace);

@@ -88,7 +88,15 @@ public static class RBXScriptConnectionBridge
     }
     public static UserData PushUserData(GameManager gameManager, LuaEventConnection value)
     {
+        UserData? userData = gameManager.LocalRuntimeCache.RetrieveFromCache(nameof(RBXScriptConnectionBridge), value);
+        if (userData != null)
+            return userData;
+
         var obj = new RBXScriptConnectionDescriptor(gameManager, value);
-        return UserData.Create(obj, obj).UserData;
+        userData = UserData.Create(obj, obj).UserData;
+
+        gameManager.LocalRuntimeCache.PutToCache(nameof(RBXScriptConnectionBridge), value, userData);
+
+        return userData;
     }
 }

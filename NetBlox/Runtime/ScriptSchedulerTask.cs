@@ -77,6 +77,7 @@ public class ScriptSchedulerTask : GameSchedulerTask
         catch (SyntaxErrorException syntaxError)
         {
             Trace.TraceError("Script syntax error: " + syntaxError.Message);
+            Trace.TraceError("\tat " + (Self != null ? Self.GetFullName() : "unknown script") + ", line: " + syntaxError.Token.ToLine + ":" + syntaxError.Token.ToCol);
             CallbackAfterFailedExecution?.Invoke();
             return SchedulerTaskResult.CompletedFailed;
         }

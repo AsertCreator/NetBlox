@@ -386,7 +386,7 @@ public class ScriptContext : Instance
         }
         else
         {
-            throw new Exception("While loading a ModuleScript, an error occurred");
+            Trace.TraceError("While loading a ModuleScript, an error occurred");
         }
     }
 

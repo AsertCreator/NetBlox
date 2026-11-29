@@ -323,7 +323,7 @@ public class ReplicationAgent
             {
                 InstanceBridge.InstanceClassCacheProperty property = cache.TryGetProperty(pair.Key)!;
 
-                if (property.Name == "Parent" || !property.NetworkOrdinal.HasValue)
+                if (property == null || property.Name == "Parent" || !property.NetworkOrdinal.HasValue)
                 {
                     bw.Write(-1);
                 }

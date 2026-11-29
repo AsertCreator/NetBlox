@@ -70,6 +70,8 @@ public class Model : PVInstance
         if (primary == null)
             primary = FindFirstChild_Fast("HumanoidRootPart") as BasePart;
         if (primary == null)
+            primary = FindFirstChild_Fast("Torso") as BasePart;
+        if (primary == null)
             primary = instances[0];
         if (primary == null)
             return;

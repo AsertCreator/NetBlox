@@ -239,7 +239,7 @@ public class CompoundConnection : IDisposable
     }
     public void SendPacketUnreliable(NetworkPacket networkPacket)
     {
-        if (UdpClient == null)
+        if (UdpClient == null || UdpClientEndpoint == null)
         {
             Trace.TraceError("Unreliable connection hasn't been established yet, not sending...");
             return;   

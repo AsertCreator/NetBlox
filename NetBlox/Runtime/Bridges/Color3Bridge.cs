@@ -143,7 +143,15 @@ public static class Color3Bridge
     }
     public static UserData PushUserData(GameManager gameManager, Color3 value)
     {
+        UserData? userData = gameManager.LocalRuntimeCache.RetrieveFromCache(nameof(Color3Bridge), value);
+        if (userData != null)
+            return userData;
+
         var obj = new Color3Descriptor(value);
-        return UserData.Create(obj, obj).UserData;
+        userData = UserData.Create(obj, obj).UserData;
+
+        gameManager.LocalRuntimeCache.PutToCache(nameof(Color3Bridge), value, userData);
+
+        return userData;
     }
 }

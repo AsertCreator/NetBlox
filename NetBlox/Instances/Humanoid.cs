@@ -95,6 +95,11 @@ public class Humanoid : Instance
 
             ttlength = MathF.Sqrt(ttlength);
 
+            int fps = 60;
+
+            if (GameManager.GameRenderer != null)
+                fps = GameManager.GameRenderer.PreferredFPS;
+
             if ((tdPrimaryPartPos - tdWalkToPointPos).Length() < 0.001f)
             {
                 walkToPointDone = true;
@@ -104,8 +109,8 @@ public class Humanoid : Instance
                 totalTranslationX /= ttlength;
                 totalTranslationZ /= ttlength;
 
-                totalTranslationX *= WalkSpeed * (1f / GameManager.GameRenderer!.PreferredFPS);
-                totalTranslationZ *= WalkSpeed * (1f / GameManager.GameRenderer!.PreferredFPS);
+                totalTranslationX *= WalkSpeed * (1f / fps);
+                totalTranslationZ *= WalkSpeed * (1f / fps);
 
                 Vector3 primaryForward = Vector3.Transform(Vector3.UnitX, model.PrimaryPart.QuaternionRotation);
                 Vector2 idealLookatVector = -Vector2.Normalize(new Vector2(totalTranslationX, totalTranslationZ));

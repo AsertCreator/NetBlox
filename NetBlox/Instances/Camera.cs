@@ -1,5 +1,6 @@
 using System.Numerics;
 using NetBlox.Instances.Parts;
+using NetBlox.Instances.Services;
 using NetBlox.Rendering;
 using NetBlox.Runtime;
 using NetBlox.Structs;
@@ -12,11 +13,11 @@ namespace NetBlox.Instances;
 public class Camera : Instance
 {
     [ScriptCallable(RequiredLevel = SimpleSecurityCapabilityLevel.LocalUser)]
-    public CoordinateFrame CFrame { get; set; } = new CoordinateFrame()
-    {
-        Orientation = Matrix4x4.Identity,
-        Position = default
-    };
+    public CoordinateFrame CFrame
+    { 
+        get => cameraCframe;
+        set => cameraCframe = value;
+    }
     [ScriptCallable(RequiredLevel = SimpleSecurityCapabilityLevel.LocalUser)]
     public float FieldOfView { get; set; } = 90;
     [ScriptCallable(RequiredLevel = SimpleSecurityCapabilityLevel.LocalUser)]
@@ -28,6 +29,12 @@ public class Camera : Instance
     {
         get => new Vector2(Raylib.GetScreenWidth(), Raylib.GetScreenHeight());
     }
+
+    private CoordinateFrame cameraCframe = new CoordinateFrame()
+    {
+        Orientation = Matrix4x4.Identity,
+        Position = default
+    };
 
     public override string ClassName => nameof(Camera);
 
@@ -55,8 +62,13 @@ public class Camera : Instance
             if (workspaceRendererViewport == null)
                 return;
 
-            cameraHandlingEventArgs.CameraHandled = true;
-            HandleCamera(workspaceRendererViewport);
+            Workspace workspace = Root.GetService<Workspace>();
+
+            if (workspace.MainCamera == this)
+            {
+                cameraHandlingEventArgs.CameraHandled = true;
+                HandleCamera(workspaceRendererViewport);
+            }
         }
     }
 
@@ -75,18 +87,49 @@ public class Camera : Instance
         else if (CameraType == CameraType.Follow)
         {
             Vector3 positionTargetDifference = workspaceRendererViewport.MainCamera.Position - workspaceRendererViewport.MainCamera.Target;
-            Vector3 subjectPosition = workspaceRendererViewport.MainCamera.Target;
-            
-            if (CameraSubject is null)
-                return;
-            else if (CameraSubject is BasePart basePart)
-                subjectPosition = basePart.Position;
-            else if (CameraSubject is Humanoid humanoid)
-                subjectPosition = humanoid.GetHeadPosition() ?? subjectPosition;
+            Vector3 subjectPosition = GetSubjectPosition(workspaceRendererViewport);
+
+            Vector2 mouseDelta = Raylib.GetMouseDelta();
         
             workspaceRendererViewport.MainCamera.Position = subjectPosition + positionTargetDifference;
             workspaceRendererViewport.MainCamera.Target = subjectPosition;
+
+            if (Raylib.IsKeyDown(KeyboardKey.Right))
+                Raylib.CameraYaw(ref workspaceRendererViewport.MainCamera, -0.0625f, true);
+            if (Raylib.IsKeyDown(KeyboardKey.Left))
+                Raylib.CameraYaw(ref workspaceRendererViewport.MainCamera, 0.0625f, true);
+
+            if (Raylib.IsMouseButtonDown(MouseButton.Right))
+            {
+                Raylib.DisableCursor();
+                Raylib.CameraYaw(ref workspaceRendererViewport.MainCamera, -mouseDelta.X * 0.0035f, true);
+                Raylib.CameraPitch(ref workspaceRendererViewport.MainCamera, -mouseDelta.Y * 0.0035f, true, true, false);
+            }
+            else
+            {
+                if (Raylib.IsMouseButtonReleased(MouseButton.Right))
+                    Raylib.EnableCursor();
+            }
+
+            cameraCframe.Position = workspaceRendererViewport.MainCamera.Position;
+            cameraCframe.Orientation =
+                Raymath.QuaternionToMatrix(
+                    Raymath.QuaternionFromVector3ToVector3(Vector3.UnitX,
+                        Vector3.Normalize(workspaceRendererViewport.MainCamera.Position - workspaceRendererViewport.MainCamera.Target)
+                    )
+                );
         }
+    }
+    private Vector3 GetSubjectPosition(WorkspaceRendererViewport workspaceRendererViewport)
+    {
+        Vector3 subjectPosition = workspaceRendererViewport.MainCamera.Target;
+
+        if (CameraSubject is BasePart basePart)
+            subjectPosition = basePart.Position;
+        else if (CameraSubject is Humanoid humanoid)
+            subjectPosition = humanoid.GetHeadPosition() ?? subjectPosition;
+        
+        return subjectPosition;
     }
 
     public override bool IsA(string className)

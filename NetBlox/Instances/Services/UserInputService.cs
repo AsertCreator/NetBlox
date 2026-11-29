@@ -15,7 +15,7 @@ public class UserInputService : Instance
     [ScriptCallable(RequiredLevel = SimpleSecurityCapabilityLevel.LocalUser)]
     public LuaEvent TextBoxFocused { get; } = new LuaEvent();
     [ScriptCallable(RequiredLevel = SimpleSecurityCapabilityLevel.LocalUser)]
-    public LuaEvent InputBegin { get; } = new LuaEvent();
+    public LuaEvent InputBegan { get; } = new LuaEvent();
     [ScriptCallable(RequiredLevel = SimpleSecurityCapabilityLevel.LocalUser)]
     public LuaEvent InputEnded { get; } = new LuaEvent();
 
@@ -24,7 +24,7 @@ public class UserInputService : Instance
     private Dictionary<KeyboardKey, bool> Keyboard = [];
     private Dictionary<KeyCode, InputObject> CachedInputObjects = [];
 
-    public const ulong NETWORK_CONSTANT_ID = 20;
+    public const ulong NETWORK_CONSTANT_ID = 22;
 
     private TextBox? focusedTextBox;
 
@@ -52,7 +52,7 @@ public class UserInputService : Instance
         if (code == KeyCode.None)
             return;
 
-        if (focusedTextBox != null && focusedTextBox.IsPartOfDataModel)
+        if (focusedTextBox == null || !focusedTextBox.IsPartOfDataModel)
         {
             InputObject inputObject = GetInputObjectForKeyCode(code);
 
@@ -60,8 +60,8 @@ public class UserInputService : Instance
             inputObject.UserInputType = UserInputType.Keyboard;
             inputObject.UserInputState = UserInputState.Begin;
             
-            if (InputBegin.HasConnections || InputBegin.HasWaiters)
-                InputBegin.Fire([DynValue.NewUserData(InstanceBridge.PushUserData(GameManager, inputObject))]);
+            if (InputBegan.HasConnections || InputBegan.HasWaiters)
+                InputBegan.Fire([DynValue.NewUserData(InstanceBridge.PushUserData(GameManager, inputObject))]);
         }
     }
     private void HandleRaylibKeyUp(KeyboardKey keyboardKey)

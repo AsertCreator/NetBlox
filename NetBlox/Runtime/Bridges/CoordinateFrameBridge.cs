@@ -38,16 +38,16 @@ public static class CoordinateFrameBridge
                     case "RightVector":
                     case "XVector":
                         return DynValue.NewUserData(Vector3Bridge.PushUserData(GameManager, 
-                            new Vector3(Value.Orientation.M11, Value.Orientation.M21, Value.Orientation.M31)));
+                            Vector3.Normalize(new Vector3(Value.Orientation.M11, Value.Orientation.M21, Value.Orientation.M31))));
                     case "YVector":
                         return DynValue.NewUserData(Vector3Bridge.PushUserData(GameManager, 
-                            new Vector3(Value.Orientation.M12, Value.Orientation.M22, Value.Orientation.M32)));
+                            Vector3.Normalize(new Vector3(Value.Orientation.M12, Value.Orientation.M22, Value.Orientation.M32))));
                     case "ZVector":
                         return DynValue.NewUserData(Vector3Bridge.PushUserData(GameManager, 
-                            -new Vector3(Value.Orientation.M13, Value.Orientation.M23, Value.Orientation.M33)));
+                            Vector3.Normalize(-new Vector3(Value.Orientation.M13, Value.Orientation.M23, Value.Orientation.M33))));
                     case "LookVector":
                         return DynValue.NewUserData(Vector3Bridge.PushUserData(GameManager, 
-                            new Vector3(Value.Orientation.M13, Value.Orientation.M23, Value.Orientation.M33)));
+                            Vector3.Normalize(new Vector3(Value.Orientation.M13, Value.Orientation.M23, Value.Orientation.M33))));
                     case "Position":
                         return DynValue.NewUserData(Vector3Bridge.PushUserData(GameManager, Value.Position));
                     case "Rotation":
@@ -55,11 +55,49 @@ public static class CoordinateFrameBridge
                         {
                             Position = Value.Position
                         }));
+                    case "ToEulerAnglesXYZ":
+                        return DynValue.NewCallback(ToEulerAnglesXYZ);
+                    case "ToEulerAnglesYXZ":
+                        return DynValue.NewCallback(ToEulerAnglesYXZ);
                 }
             }
 
             throw new ScriptRuntimeException("No such property for CFrame: " + index.ToString());
         }
+
+        private static DynValue ToEulerAnglesXYZ(ScriptExecutionContext scriptExecutionContext, CallbackArguments callbackArguments)
+        {
+            if (!callbackArguments.IsMethodCall)
+                throw new InvalidOperationException("Cannot call this method with . instead of :");
+            
+            DynValue self = callbackArguments[0];
+            if (self.UserData.Object is not CoordinateFrameDescriptor cframeSelf)
+                throw new ScriptRuntimeException("Cannot call this method on non-CFrame objects");
+
+            Quaternion quaternion = Raymath.QuaternionFromMatrix(cframeSelf.Value.Orientation);
+            Vector3 result = Raymath.QuaternionToEuler(quaternion);
+
+            result = new Vector3(result.Y, result.Z, result.X);
+
+            return DynValue.NewUserData(Vector3Bridge.PushUserData(cframeSelf.GameManager, result));
+        }
+        private static DynValue ToEulerAnglesYXZ(ScriptExecutionContext scriptExecutionContext, CallbackArguments callbackArguments)
+        {
+            if (!callbackArguments.IsMethodCall)
+                throw new InvalidOperationException("Cannot call this method with . instead of :");
+            
+            DynValue self = callbackArguments[0];
+            if (self.UserData.Object is not CoordinateFrameDescriptor cframeSelf)
+                throw new ScriptRuntimeException("Cannot call this method on non-CFrame objects");
+
+            Quaternion quaternion = Raymath.QuaternionFromMatrix(cframeSelf.Value.Orientation);
+            Vector3 result = Raymath.QuaternionToEuler(quaternion);
+
+            result = new Vector3(result.Z, result.Y, result.X);
+
+            return DynValue.NewUserData(Vector3Bridge.PushUserData(cframeSelf.GameManager, result));
+        }
+
         public bool SetIndex(Script script, object obj, DynValue index, DynValue value, bool isDirectIndexing)
         {
             if (index.Type == DataType.String)
@@ -298,7 +336,15 @@ public static class CoordinateFrameBridge
     }
     public static UserData PushUserData(GameManager gameManager, CoordinateFrame value)
     {
+        UserData? userData = gameManager.LocalRuntimeCache.RetrieveFromCache(nameof(CoordinateFrameBridge), value);
+        if (userData != null)
+            return userData;
+
         var obj = new CoordinateFrameDescriptor(gameManager, value);
-        return UserData.Create(obj, obj).UserData;
+        userData = UserData.Create(obj, obj).UserData;
+
+        gameManager.LocalRuntimeCache.PutToCache(nameof(CoordinateFrameBridge), value, userData);
+
+        return userData;
     }
 }

@@ -173,7 +173,15 @@ public static class Vector2Bridge
     }
     public static UserData PushUserData(GameManager gameManager, Vector2 value)
     {
+        UserData? userData = gameManager.LocalRuntimeCache.RetrieveFromCache(nameof(Vector2Bridge), value);
+        if (userData != null)
+            return userData;
+
         var obj = new Vector2Descriptor(gameManager, value);
-        return UserData.Create(obj, obj).UserData;
+        userData = UserData.Create(obj, obj).UserData;
+
+        gameManager.LocalRuntimeCache.PutToCache(nameof(Vector2Bridge), value, userData);
+
+        return userData;
     }
 }

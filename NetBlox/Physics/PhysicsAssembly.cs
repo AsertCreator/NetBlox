@@ -269,13 +269,9 @@ public class PhysicsAssembly
         {
             if (shape is TransformedShape anotherTransformedShape)
                 anotherTransformedShape.Translation -= centerOfGeometry;
-            GameManager.PhysicsSolver!.LocalWorld.DynamicTree.Update(shape);
         }
 
         CombinedRigidBody.Position += Vector3.Transform(centerOfGeometry, CombinedRigidBody.Orientation);
-
-        CombinedRigidBody.ClearContactCache();
-        CombinedRigidBody.SetMassInertia();
     }
     public unsafe void MergeWith(PhysicsAssembly physicsAssembly)
     {
@@ -382,9 +378,6 @@ public class PhysicsAssembly
 
         foreach (BasePart participant in activeParticipants)
             participant.UpdateState();
-
-        CombinedRigidBody.ClearContactCache();
-        CombinedRigidBody.ClearShapes();
 
         foreach (BasePart participant in Participants)
             participant.PhysicsAssembly = null;

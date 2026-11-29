@@ -165,7 +165,15 @@ public static class UDim2Bridge
     }
     public static UserData PushUserData(GameManager gameManager, UDim2 value)
     {
+        UserData? userData = gameManager.LocalRuntimeCache.RetrieveFromCache(nameof(UDim2Bridge), value);
+        if (userData != null)
+            return userData;
+
         var obj = new UDim2Descriptor(gameManager, value);
-        return UserData.Create(obj, obj).UserData;
+        userData = UserData.Create(obj, obj).UserData;
+
+        gameManager.LocalRuntimeCache.PutToCache(nameof(UDim2Bridge), value, userData);
+
+        return userData;
     }
 }

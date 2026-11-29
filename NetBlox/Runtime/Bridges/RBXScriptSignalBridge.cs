@@ -101,7 +101,15 @@ public static class RBXScriptSignalBridge
     }
     public static UserData PushUserData(GameManager gameManager, LuaEvent value)
     {
+        UserData? userData = gameManager.LocalRuntimeCache.RetrieveFromCache(nameof(RBXScriptSignalBridge), value);
+        if (userData != null)
+            return userData;
+
         var obj = new RBXScriptSignalDescriptor(gameManager, value);
-        return UserData.Create(obj, obj).UserData;
+        userData = UserData.Create(obj, obj).UserData;
+
+        gameManager.LocalRuntimeCache.PutToCache(nameof(RBXScriptSignalBridge), value, userData);
+
+        return userData;
     }
 }

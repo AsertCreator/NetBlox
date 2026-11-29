@@ -27,6 +27,7 @@ public sealed class GameManager
     public GameAssetManager GameAssetManager { get; private set; }
     public CloudConfiguration CloudConfiguration { get; private set; }
     public GameSchedulerTask? HeartbeatTask { get; private set; }
+    public LocalRuntimeCache LocalRuntimeCache { get; private set; }
     public DataModel RootModel { get; private set; }
     public InitializationStage CurrentPhase { get; private set; } = InitializationStage.Newborn;
     public int HeartbeatRate = 30;
@@ -57,6 +58,7 @@ public sealed class GameManager
         GameScheduler = new GameScheduler(this);
         PhysicsSolver = new PhysicsSolver(this);
         GameAssetManager = new GameAssetManager(this, false);
+        LocalRuntimeCache = new LocalRuntimeCache(this);
         NetworkMode = networkMode;
 
         DestructionTimetable = new PriorityQueue<InstanceID, GlobalTimestamp>();
@@ -484,6 +486,8 @@ public sealed class GameManager
             }
 
             GameRegistry.ClearNewborns();
+
+            RootModel.GetService<RunService>().Run();
         }
         catch (Exception ex)
         {
