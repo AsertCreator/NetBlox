@@ -121,6 +121,19 @@ public class PhysicsSolver
             if (basePart.PhysicsAssembly != null)
                 continue;
 
+            lock (basePart.DefferedUpdateStateLock)
+            {
+                if (basePart.DefferedUpdateState)
+                {
+                    basePart.statePosition = basePart.DefferedPosition;
+                    basePart.stateRotation = basePart.DefferedRotation;
+                    basePart.stateLinearVelocity = basePart.DefferedVelocity;
+                    basePart.stateAngularVelocity = basePart.DefferedAngularVelocity;
+                }
+
+                basePart.DefferedUpdateState = false;
+            }
+
             if (!basePart.InitializationSettings.IsForeign)
             {
                 if (!basePart.Anchored)
@@ -155,10 +168,23 @@ public class PhysicsSolver
 
             foreach (BasePart basePart in physicsAssembly.Participants)
             {
+                lock (basePart.DefferedUpdateStateLock)
+                {
+                    if (basePart.DefferedUpdateState)
+                    {
+                        basePart.statePosition = basePart.DefferedPosition;
+                        basePart.stateRotation = basePart.DefferedRotation;
+                        basePart.stateLinearVelocity = basePart.DefferedVelocity;
+                        basePart.stateAngularVelocity = basePart.DefferedAngularVelocity;
+                    }
+
+                    basePart.DefferedUpdateState = false;
+                }
+                
                 if (!basePart.InitializationSettings.IsForeign)
                 {
                     if (!basePart.Anchored)
-                    {
+                    {   
                         bool muchChanges = basePart.UpdateState();
                         if (sendPhysics && networkServer != null && players != null && players.children.Count > 0 && muchChanges)
                             networkServer.AddBroadcastPhysicsUpdate(basePart);
@@ -183,6 +209,8 @@ public class PhysicsSolver
 
     public void FlushDeadAssemblies()
     {
+        GameManager.GameScheduler.EnsureMainThread();
+        
         using RentedSpan<PhysicsAssembly> deadOnes = new RentedSpan<PhysicsAssembly>(AllPhysicsAssemblies.Count);
         int deadOnesCount = 0;
 
@@ -203,6 +231,8 @@ public class PhysicsSolver
 
     public void FinalizeSetAnchoredForBasePart(BasePart part, bool anchored)
     {
+        GameManager.GameScheduler.EnsureMainThread();
+
         PhysicsActor? actor = part.OwnPhysicsActor;
         if (actor != null)
         {
@@ -241,6 +271,8 @@ public class PhysicsSolver
     }
     public void FinalizeSetSizeForBasePart(BasePart part, Vector3 value)
     {
+        GameManager.GameScheduler.EnsureMainThread();
+
         RigidBodyShape? foundShape = null;
         PhysicsActor? actor = part.OwnPhysicsActor;
         PhysicsAssembly? assembly = part.PhysicsAssembly;
@@ -286,6 +318,8 @@ public class PhysicsSolver
     }
     public void FinalizeSetPositionForBasePart(BasePart part, Vector3 value)
     {
+        GameManager.GameScheduler.EnsureMainThread();
+
         PhysicsActor? actor = part.OwnPhysicsActor;
         if (actor != null)
         {
@@ -314,6 +348,8 @@ public class PhysicsSolver
     }
     public void FinalizeSetRotationForBasePart(BasePart part, Quaternion value)
     {
+        GameManager.GameScheduler.EnsureMainThread();
+
         PhysicsActor? actor = part.OwnPhysicsActor;
         if (actor != null)
         {
@@ -339,6 +375,8 @@ public class PhysicsSolver
     }
     public void FinalizeSetLinearVelocityForBasePart(BasePart part, Vector3 value)
     {
+        GameManager.GameScheduler.EnsureMainThread();
+
         PhysicsActor? actor = part.OwnPhysicsActor;
         if (actor != null)
         {
@@ -362,6 +400,8 @@ public class PhysicsSolver
     }
     public void FinalizeSetAngularVelocityForBasePart(BasePart part, Vector3 value)
     {
+        GameManager.GameScheduler.EnsureMainThread();
+
         PhysicsActor? actor = part.OwnPhysicsActor;
         if (actor != null)
         {
@@ -385,6 +425,8 @@ public class PhysicsSolver
     }
     public void FinalizeDestroyForBasePart(BasePart part)
     {
+        GameManager.GameScheduler.EnsureMainThread();
+
         PhysicsActor? actor = part.OwnPhysicsActor;
         if (actor != null)
         {

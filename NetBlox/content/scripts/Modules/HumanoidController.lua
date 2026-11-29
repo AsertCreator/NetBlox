@@ -53,11 +53,12 @@ end
 
 HumanoidController.HandleLocalPlayerCharacterAdded = function()
     local LocalPlayer = Players.LocalPlayer;
-    LocalPlayer.CharacterAdded:Connect(SetCameraTargetCharacter);
 
     if LocalPlayer.Character ~= nil then
         SetCameraTargetCharacter(LocalPlayer.Character);
     end
+
+    LocalPlayer.CharacterAdded:Connect(SetCameraTargetCharacter);
 end
 
 HumanoidController.SetupCharacterMovementMap = function()
@@ -130,37 +131,31 @@ HumanoidController.AttachCharacterMovementController = function()
 
             if moving_forward then
                 totalTranslationX = totalTranslationX + 1 * math.cos(MainCamera_YRot);
-                totalTranslationZ = totalTranslationX + 1 * math.sin(MainCamera_YRot);
+                totalTranslationZ = totalTranslationZ + 1 * math.sin(MainCamera_YRot);
                 moved = true;
             end
             if moving_left then
                 totalTranslationX = totalTranslationX + 1 * math.cos(MainCamera_YRot - math.pi / 2);
-                totalTranslationZ = totalTranslationX + 1 * math.sin(MainCamera_YRot - math.pi / 2);
+                totalTranslationZ = totalTranslationZ + 1 * math.sin(MainCamera_YRot - math.pi / 2);
                 moved = true;
             end
             if moving_backward then
                 totalTranslationX = totalTranslationX - 1 * math.cos(MainCamera_YRot);
-                totalTranslationZ = totalTranslationX - 1 * math.sin(MainCamera_YRot);
+                totalTranslationZ = totalTranslationZ - 1 * math.sin(MainCamera_YRot);
                 moved = true;
             end
             if moving_right then
                 totalTranslationX = totalTranslationX - 1 * math.cos(MainCamera_YRot - math.pi / 2);
-                totalTranslationZ = totalTranslationX - 1 * math.sin(MainCamera_YRot - math.pi / 2);
+                totalTranslationZ = totalTranslationZ - 1 * math.sin(MainCamera_YRot - math.pi / 2);
                 moved = true;
             end
 
             if moved then
                 local newWalkTarget = 
                     Vector3.new(MainCamera_Target.X + totalTranslationX * 1000, MainCamera_Target.Y, MainCamera_Target.Z + totalTranslationZ * 1000);
-                walkTargetUpdateElapsed = walkTargetUpdateElapsed + deltaTime;
-                
-                if walkTargetUpdateElapsed >= WalkTargetUpdateInterval then
-                    CharacterSetWalkToPointEvent:FireServer(newWalkTarget);
-                    walkTargetUpdateElapsed = walkTargetUpdateElapsed % WalkTargetUpdateInterval;
-                end
-            elseif _G.LastFrame_CharacterMoved and not moved then
-                CharacterSetWalkToPointEvent:FireServer(MainCamera_Target);
-                walkTargetUpdateElapsed = 0;
+                Humanoid.WalkToPoint = newWalkTarget;
+            else
+                Humanoid.WalkToPoint = MainCamera_Target;
             end
 
             _G.LastFrame_CharacterMoved = moved;

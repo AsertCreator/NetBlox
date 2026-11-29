@@ -19,6 +19,9 @@ public class Model : PVInstance
     private InstanceID primaryPart;
     private BasePart[]? partDescendants;
 
+    public object DefferedPivotTo_NonReplicating_Lock = new();
+    public CoordinateFrame? DefferedPivotTo_NonReplicating = null;
+
     public override string ClassName => nameof(Model);
 
     public Model(ulong id, GameManager gameManager) : base(id, gameManager)
@@ -59,6 +62,12 @@ public class Model : PVInstance
         for (int i = 0; i < instances.Length; i++)
             instances[i].Position += delta;
     }
+    /// <summary>
+    /// Moves and rotates the Model to your specified CFrame. This method causes the network replication for
+    /// CoordinateFrame property. If you replicate the resulting position and orientation in other ways, then
+    /// use PivotTo_NonReplicating
+    /// </summary>
+    /// <param name="coordinateFrame"></param>
     [ScriptCallable(RequiredLevel = SimpleSecurityCapabilityLevel.LocalUser)]
     public void PivotTo(CoordinateFrame coordinateFrame)
     {
@@ -77,17 +86,90 @@ public class Model : PVInstance
             return;
 
         Quaternion cfOrientation = Raymath.QuaternionFromMatrix(coordinateFrame.Orientation);
-        Quaternion orientationDifference = Quaternion.Inverse(primary.QuaternionRotation) * cfOrientation;
+        Quaternion orientationDifference = cfOrientation * Quaternion.Inverse(primary.QuaternionRotation);
         Vector3 ogPrimaryPosition = primary.statePosition;
 
         for (int i = 0; i < instances.Length; i++)
         {
             Vector3 localPositionDifference = instances[i].statePosition - ogPrimaryPosition;
             localPositionDifference = Vector3.Transform(localPositionDifference, orientationDifference);
-            instances[i].Position = coordinateFrame.Position + localPositionDifference;
-            instances[i].QuaternionRotation *= orientationDifference;
+
+            CoordinateFrame localCoordinateFrame = default;
+            localCoordinateFrame.Position = coordinateFrame.Position + localPositionDifference;
+            localCoordinateFrame.Orientation = Raymath.QuaternionToMatrix(orientationDifference * instances[i].QuaternionRotation);
+
+            instances[i].CFrame = localCoordinateFrame;
         }
     }
+    /// <summary>
+    /// This variant of PivotTo doesn't change physical representation of the BaseParts
+    /// </summary>
+    /// <param name="coordinateFrame"></param>
+    public void QuietPivotTo(CoordinateFrame coordinateFrame)
+    {
+        BasePart? primary = PrimaryPart;
+        BasePart[] instances = GetPartDescendants();
+
+        if (primary == null)
+            primary = FindFirstChild_Fast("HumanoidRootPart") as BasePart;
+        if (primary == null)
+            primary = FindFirstChild_Fast("Torso") as BasePart;
+        if (primary == null)
+            primary = instances[0];
+        if (primary == null)
+            return;
+
+        Quaternion cfOrientation = Raymath.QuaternionFromMatrix(coordinateFrame.Orientation);
+        Quaternion orientationDifference = cfOrientation * Quaternion.Inverse(primary.QuaternionRotation);
+        Vector3 ogPrimaryPosition = primary.statePosition;
+
+        for (int i = 0; i < instances.Length; i++)
+        {
+            Vector3 localPositionDifference = instances[i].statePosition - ogPrimaryPosition;
+            localPositionDifference = Vector3.Transform(localPositionDifference, orientationDifference);
+            instances[i].statePosition = coordinateFrame.Position + localPositionDifference;
+            instances[i].stateRotation = orientationDifference * instances[i].stateRotation;
+        }
+    }
+
+    /// <summary>
+    /// This variant of PivotTo doesn't replicate the CFrame property by usual means. You have to replicate
+    /// it by yourself somehow.
+    /// </summary>
+    /// <param name="coordinateFrame"></param>
+    public void PivotTo_NonReplicating(CoordinateFrame coordinateFrame)
+    {
+        BasePart? primary = PrimaryPart;
+        BasePart[] instances = GetPartDescendants();
+
+        if (primary == null)
+            primary = FindFirstChild_Fast("HumanoidRootPart") as BasePart;
+        if (primary == null)
+            primary = FindFirstChild_Fast("Torso") as BasePart;
+        if (primary == null)
+            primary = instances[0];
+        if (primary == null)
+            return;
+
+        Quaternion cfOrientation = Raymath.QuaternionFromMatrix(coordinateFrame.Orientation);
+        Quaternion orientationDifference = cfOrientation * Quaternion.Inverse(primary.QuaternionRotation);
+        Vector3 ogPrimaryPosition = primary.statePosition;
+
+        for (int i = 0; i < instances.Length; i++)
+        {
+            Vector3 localPositionDifference = instances[i].statePosition - ogPrimaryPosition;
+            localPositionDifference = Vector3.Transform(localPositionDifference, orientationDifference);
+
+            CoordinateFrame localCoordinateFrame = default;
+            localCoordinateFrame.Position = coordinateFrame.Position + localPositionDifference;
+            localCoordinateFrame.Orientation = Raymath.QuaternionToMatrix(orientationDifference * instances[i].QuaternionRotation);
+
+            instances[i].TemporarilySuppressPropertyChangeNetworkReplication = true;
+            instances[i].CFrame = localCoordinateFrame;
+            instances[i].TemporarilySuppressPropertyChangeNetworkReplication = false;
+        }
+    }
+
     // wow how helpful of you vscode copilot
     public Vector3 TransformDisplacementForCollisionalSliding(Vector3 displacement)
     {
@@ -116,6 +198,7 @@ public class Model : PVInstance
 
         Vector3 result = Vector3.Zero;
         Vector3 remaining = displacement;
+        bool isHorizontalMovement = MathF.Abs(displacement.Y) <= 0.001f;
 
         for (int slide = 0; slide < 3 && remaining.LengthSquared() > 0.00001f; slide++)
         {
@@ -125,9 +208,12 @@ public class Model : PVInstance
 
             foreach (Vector3 offset in offsets)
             {
-                TraceCallback traceCallback = delegate (BasePart? part, ref TraceResult _)
+                TraceCallback traceCallback = delegate (BasePart? part, ref TraceResult traceResult)
                 {
-                    return part != null && !part.IsDescendantOf(this) && part.CanCollide;
+                    if (part == null || part.IsDescendantOf(this) || !part.CanCollide)
+                        return false;
+
+                    return !isHorizontalMovement || MathF.Abs(traceResult.Normal.Y) < 0.9f;
                 };
 
                 TraceResult hitResults = workspace.Trace(origin + offset, origin + offset + remaining, traceCallback);
@@ -173,8 +259,18 @@ public class Model : PVInstance
     public override void OnBeforePhysics()
     {
         base.OnBeforePhysics();
+
         if (PrimaryPart != null && !PrimaryPart.IsDescendantOf(this))
             PrimaryPart = null;
+
+        lock (DefferedPivotTo_NonReplicating_Lock)
+        {
+            if (PrimaryPart != null && DefferedPivotTo_NonReplicating.HasValue)
+            {
+                PivotTo_NonReplicating(DefferedPivotTo_NonReplicating.Value);
+                DefferedPivotTo_NonReplicating = null;
+            }
+        }
     }
 
     public override bool IsA(string className)

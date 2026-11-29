@@ -6,6 +6,7 @@ using Jitter2.LinearMath;
 using NetBlox.Physics;
 using NetBlox.Runtime;
 using NetBlox.Structs;
+using PropertyChanged;
 using Raylib_cs;
 
 namespace NetBlox.Instances.Parts;
@@ -131,6 +132,7 @@ public class BasePart : PVInstance
     }
     [NotReplicated]
     [ScriptCallable(RequiredLevel = SimpleSecurityCapabilityLevel.LocalUser)]
+    [DoNotNotify]
     public virtual CoordinateFrame CFrame
     {
         get
@@ -162,6 +164,14 @@ public class BasePart : PVInstance
     public Vector3 stateLinearVelocity;
     public Quaternion stateRotation = Quaternion.Identity;
     public Vector3 stateAngularVelocity;
+
+    public Vector3 DefferedPosition;
+    public Quaternion DefferedRotation;
+    public Vector3 DefferedVelocity;
+    public Vector3 DefferedAngularVelocity;
+    public bool DefferedUpdateState;
+
+    public object DefferedUpdateStateLock = new();
 
     protected BrickColor brickColor;
     protected Color3 color;
@@ -199,13 +209,13 @@ public class BasePart : PVInstance
 
             if (OwnPhysicsActor != null && OwnPhysicsActor.RigidBody != null)
             {
-                if (!statePosition.Length().WithinError(OwnPhysicsActor.RigidBody.Position.Length(), physicsError))
+                if (!statePosition.WithinError(OwnPhysicsActor.RigidBody.Position, physicsError))
                     muchChanges = true;
-                if (!stateRotation.Length().WithinError(OwnPhysicsActor.RigidBody.Orientation.Length(), physicsError))
+                if (!stateRotation.WithinError(OwnPhysicsActor.RigidBody.Orientation, physicsError))
                     muchChanges = true;
-                if (!stateLinearVelocity.Length().WithinError(OwnPhysicsActor.RigidBody.Velocity.Length(), physicsError))
+                if (!stateLinearVelocity.WithinError(OwnPhysicsActor.RigidBody.Velocity, physicsError))
                     muchChanges = true;
-                if (!stateAngularVelocity.Length().WithinError(OwnPhysicsActor.RigidBody.AngularVelocity.Length(), physicsError))
+                if (!stateAngularVelocity.WithinError(OwnPhysicsActor.RigidBody.AngularVelocity, physicsError))
                     muchChanges = true;
 
                 statePosition = OwnPhysicsActor.RigidBody.Position;
@@ -223,13 +233,13 @@ public class BasePart : PVInstance
                 Vector3 newangularvelocity = PhysicsAssembly.CombinedRigidBody.AngularVelocity;
                 Quaternion newrotation = PhysicsAssembly.CombinedRigidBody.Orientation * JQuaternion.CreateFromMatrix(shape.Transformation);
 
-                if (!statePosition.Length().WithinError(newposition.Length(), physicsError))
+                if (!statePosition.WithinError(newposition, physicsError))
                     muchChanges = true;
-                if (!stateRotation.Length().WithinError(newrotation.Length(), physicsError))
+                if (!stateRotation.WithinError(newrotation, physicsError))
                     muchChanges = true;
-                if (!stateLinearVelocity.Length().WithinError(newlinearvelocity.Length(), physicsError))
+                if (!stateLinearVelocity.WithinError(newlinearvelocity, physicsError))
                     muchChanges = true;
-                if (!stateAngularVelocity.Length().WithinError(newangularvelocity.Length(), physicsError))
+                if (!stateAngularVelocity.WithinError(newangularvelocity, physicsError))
                     muchChanges = true;
 
                 statePosition = newposition;

@@ -90,19 +90,23 @@ public sealed class GameScheduler
             return schedulerTask;
         }
     }
+
+    public void EnsureMainThread()
+    {
+        Debug.Assert(Thread.CurrentThread == schedulerThread, "Cannot call this method not on the main thread");
+    }
+
     public void BeginTracedSecurityOverride(SecurityIdentity choice, string explanation)
     {
-        if (Thread.CurrentThread != schedulerThread)
-            throw new InvalidOperationException("Cannot call BeginTracedSecurityOverride not on the main thread");
-
+        EnsureMainThread();
         Trace.TraceInformation("BTSO: \"" + explanation + "\" for " + choice.Name + " (" + choice.SecurityIdentityNumber + ")");
         securityOverride = choice;
         securityOverrideExplanation = explanation;
     }
     public void EndTracedSecurityOverride()
     {
-        if (Thread.CurrentThread != schedulerThread)
-            throw new InvalidOperationException("Cannot call EndTracedSecurityOverride not on the main thread");
+        EnsureMainThread();
+
         if (securityOverride == null)
             throw new InvalidOperationException("Cannot EndTracedSecurityOverride when not overriding");
 

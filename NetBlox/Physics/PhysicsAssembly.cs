@@ -158,7 +158,7 @@ public class PhysicsAssembly
         Vector3 differenceInPosition = Vector3.Transform(
             basePart.statePosition - CombinedRigidBody.Position,
             Quaternion.Inverse(CombinedRigidBody.Orientation));
-        Quaternion localRotation = Quaternion.Inverse(basePart.stateRotation) * CombinedRigidBody.Orientation;
+        Quaternion localRotation = Quaternion.Inverse(CombinedRigidBody.Orientation) * basePart.stateRotation;
         Vector3 axisAngle = default;
         float angle = default;
 
@@ -205,7 +205,7 @@ public class PhysicsAssembly
             Vector3 differenceInPosition = Vector3.Transform(
                 basePart.statePosition - CombinedRigidBody.Position,
                 Quaternion.Inverse(CombinedRigidBody.Orientation));
-            Quaternion localRotation = Quaternion.Inverse(basePart.stateRotation) * CombinedRigidBody.Orientation;
+            Quaternion localRotation = Quaternion.Inverse(CombinedRigidBody.Orientation) * basePart.stateRotation;
             Vector3 axisAngle = default;
             float angle = default;
 
@@ -285,7 +285,7 @@ public class PhysicsAssembly
             Vector3 differenceInPosition = Vector3.Transform(
                 physicsAssembly.Participants[i].statePosition - CombinedRigidBody.Position,
                 Quaternion.Inverse(CombinedRigidBody.Orientation));
-            Quaternion localRotation = Quaternion.Inverse(physicsAssembly.Participants[i].stateRotation) * CombinedRigidBody.Orientation;
+            Quaternion localRotation = Quaternion.Inverse(CombinedRigidBody.Orientation) * physicsAssembly.Participants[i].stateRotation;
             Vector3 axisAngle = default;
             float angle = default;
 

@@ -113,8 +113,7 @@ public class Humanoid : Instance
                 totalTranslationZ *= WalkSpeed * (1f / fps);
 
                 Vector3 primaryForward = Vector3.Transform(Vector3.UnitX, model.PrimaryPart.QuaternionRotation);
-                Vector2 idealLookatVector = -Vector2.Normalize(new Vector2(totalTranslationX, totalTranslationZ));
-                float idealAngle = MathF.Atan2(-idealLookatVector.Y, idealLookatVector.X);
+                float idealAngle = MathF.Atan2(-totalTranslationZ, totalTranslationX);
                 float currentAngle = MathF.Atan2(-primaryForward.Z, primaryForward.X);
                 
                 if (ttlength > 0.001)
@@ -133,6 +132,13 @@ public class Humanoid : Instance
                     coordinateFrame.Position += newtranslation;
 
                     model.PivotTo(coordinateFrame);
+
+                    Players players = Root.GetService<Players>();
+
+                    if (players.LocalPlayer != null && players.LocalPlayer.Character == model)
+                    {
+                        players.LocalPlayer.NotifyCharacterMovement(coordinateFrame);
+                    }
                 }
             }
         }

@@ -117,6 +117,22 @@ public class Player : Instance
         return BrickColor.AllBrickColors[Math.Abs(UserId) % BrickColor.AllBrickColors.Length];
     }
 
+    public void NotifyCharacterMovement(CoordinateFrame coordinateFrame)
+    {
+        NetworkClient? networkClient = Root.FindService<NetworkClient>();
+        if (networkClient == null)
+            return;
+        if (Character == null)
+            return;
+
+        NetworkPacket networkPacket = NPClientCharacterUpdate.Create(Character, coordinateFrame);
+    
+        if (networkClient.CurrentServerConnection == null)
+            return;
+
+        networkClient.CurrentServerConnection.SendPacketUnreliable(networkPacket);
+    }
+
     public override void Destroy()
     {
         EnsureWritePlayer();

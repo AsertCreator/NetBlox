@@ -187,6 +187,8 @@ public class Instance : INotifyPropertyChanged
     [ScriptCallable(RequiredLevel = SimpleSecurityCapabilityLevel.LocalUser)]
     public LuaEvent Changed { get; set; } = new();
 
+    public bool TemporarilySuppressPropertyChangeNetworkReplication;
+
     private Dictionary<string, ulong> fastNameLookup = [];
     private Instance? parentCache;
     private object childrenLock = new();
@@ -841,6 +843,11 @@ public class Instance : INotifyPropertyChanged
             OnAfterPhysics();
     }
 
+    public void EnsureMainThread()
+    {
+        GameManager.GameScheduler.EnsureMainThread();
+    }
+
     public void OnPropertyChanged(string propertyName, object before, object after)
     {
         if (Root == null || InitializationStage < InitializationStage.Initializing)
@@ -854,9 +861,12 @@ public class Instance : INotifyPropertyChanged
                 luaEvent.Fire([DynValue.NewString(propertyName)]);
         }
 
-        ReplicationAgent? replicationAgent = ReplicationAgentIfServer;
-        if (replicationAgent != null)
-            replicationAgent.DeltaAddReplicatablePropertyChange(this, propertyName, after);
+        if (!TemporarilySuppressPropertyChangeNetworkReplication)
+        {
+            ReplicationAgent? replicationAgent = ReplicationAgentIfServer;
+            if (replicationAgent != null)
+                replicationAgent.DeltaAddReplicatablePropertyChange(this, propertyName, after);
+        }
     }
 
     public override string ToString()
