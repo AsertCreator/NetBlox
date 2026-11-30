@@ -26,6 +26,7 @@ public class ScriptContext : Instance
     public Dictionary<Type, InstanceBridge.InstanceClassCache> InstanceClassCache = [];
 
     private Dictionary<SecurityIdentity, Dictionary<ulong, DynValue>> moduleCache = [];
+    private Dictionary<SecurityIdentity, Dictionary<ulong, GameSchedulerTask>> moduleTasks = [];
     private Dictionary<SecurityIdentity, Script> luaStates = [];
 
     public ScriptContext(ulong id, GameManager gameManager) : base(NETWORK_CONSTANT_ID, gameManager)
@@ -171,10 +172,26 @@ public class ScriptContext : Instance
                     if (cache.TryGetValue(ms.InstanceID, out DynValue? moduleScriptCache))
                         return moduleScriptCache;
 
-                    GameSchedulerTask? task = StartScriptWithCurrentIdentity(ms, true);
-                    GameManager.GameScheduler.CurrentSchedulerTask!.WaitingTask = task;
-                    GameManager.GameScheduler.CurrentSchedulerTask!.WaitingTaskHandler = HandleModuleScriptExecutionCompletion;
-                    task!.TasksYouShouldPutAfterMe = [GameManager.GameScheduler.CurrentSchedulerTask];
+                    if (!moduleTasks.TryGetValue(identity, out Dictionary<ulong, GameSchedulerTask>? tasks))
+                    {
+                        tasks = new Dictionary<ulong, GameSchedulerTask>();
+                        moduleTasks[identity] = tasks;
+                    }
+
+                    if (tasks.TryGetValue(ms.InstanceID, out GameSchedulerTask? currentTask))
+                    {
+                        GameManager.GameScheduler.CurrentSchedulerTask!.WaitingTask = currentTask;
+                        GameManager.GameScheduler.CurrentSchedulerTask!.WaitingTaskHandler = HandleModuleScriptExecutionCompletion;
+                    }
+                    else
+                    {
+                        GameSchedulerTask? task = StartScriptWithCurrentIdentity(ms, true);
+                        GameManager.GameScheduler.CurrentSchedulerTask!.WaitingTask = task;
+                        GameManager.GameScheduler.CurrentSchedulerTask!.WaitingTaskHandler = HandleModuleScriptExecutionCompletion;
+                        task!.TasksYouShouldPutAfterMe = [GameManager.GameScheduler.CurrentSchedulerTask];
+                        tasks[ms.InstanceID] = task;
+                    }
+                    
                     return DynValue.NewYieldReq([]);
                 }
                 else if (args[0].Type == DataType.Number)
@@ -380,6 +397,7 @@ public class ScriptContext : Instance
             SecurityIdentity? securityIdentity = GameManager.GameScheduler.GetCurrentSecurityIdentity();
             Debug.Assert(securityIdentity != null);
 
+            moduleTasks[securityIdentity].Remove(moduleScript.InstanceID);
             moduleCache[securityIdentity].Add(moduleScript.InstanceID, scriptSchedulerTask2.AsyncFunctionArguments);
 
             scriptSchedulerTask1.AsyncFunctionArguments = scriptSchedulerTask2.AsyncFunctionArguments;
