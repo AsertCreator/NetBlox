@@ -15,7 +15,21 @@ namespace NetBlox.Instances;
 public class Humanoid : Instance
 {
     [ScriptCallable(RequiredLevel = SimpleSecurityCapabilityLevel.LocalUser)]
-    public float Health { get; set; } = 100;
+    public float Health
+    {
+        get => health;
+        set
+        {
+            if (health != value)
+            {
+                if (value > 0)
+                    everHadPositiveHealth = true;
+                health = value;
+                if (value <= 0 && everHadPositiveHealth)
+                    Died.Fire([]);
+            }
+        }
+    }
     [ScriptCallable(RequiredLevel = SimpleSecurityCapabilityLevel.LocalUser)]
     public float MaxHealth { get; set; } = 100;
     [ScriptCallable(RequiredLevel = SimpleSecurityCapabilityLevel.LocalUser)]
@@ -36,8 +50,13 @@ public class Humanoid : Instance
         }
     }
 
+    [ScriptCallable(RequiredLevel = SimpleSecurityCapabilityLevel.LocalUser)]
+    public LuaEvent Died { get; } = new LuaEvent();
+
+    private float health = 100;
     private Vector3 walkToPoint;
     private bool walkToPointDone = true;
+    private bool everHadPositiveHealth = false;
 
     public override string ClassName => nameof(Humanoid);
 
@@ -83,6 +102,9 @@ public class Humanoid : Instance
         if (Parent is not Model model || !IsPartOfDataModel)
             return;
         if (model.PrimaryPart == null)
+            return;
+
+        if (Health <= 0)
             return;
 
         if (!walkToPointDone)

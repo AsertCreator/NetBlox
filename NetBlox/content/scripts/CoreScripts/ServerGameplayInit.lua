@@ -22,6 +22,27 @@ local function HandleCharacterRequest(player)
 
     player.Character = humanoid;
 end
+local function HandleCharacterResetRequest(player)
+    if player.Character ~= nil then
+        return;
+    end
+
+    local Humanoid = player.Character:FindFirstChild("Humanoid");
+    Humanoid.Health = 0;
+
+    player.Character:BreakJoints();
+    
+    local descendants = player.Character:GetDescendants();
+
+    for i, v in ipairs(descendants) do
+        if v:IsA("BasePart") then
+            v.CanCollide = true;
+        end
+        if v.Name == "HumanoidRootPart" then
+            v.CanCollide = false;
+        end
+    end
+end
 local function HandleCharacterSetWalkToPoint(player, walkToPoint)
     if player.Character == nil then
         return;
@@ -35,6 +56,11 @@ local function HandleCharacterSetWalkToPoint(player, walkToPoint)
 
     humanoid.WalkToPoint = walkToPoint;
 end
+
+local CharacterResetEvent = Instance.new("RemoteEvent");
+CharacterResetEvent.Name = "CharacterResetEvent";
+CharacterResetEvent.Parent = CoreReplicatedStorage;
+CharacterResetEvent.OnServerEvent:Connect(HandleCharacterResetRequest);
 
 local CharacterRequestEvent = Instance.new("RemoteEvent");
 CharacterRequestEvent.Name = "CharacterRequestEvent";

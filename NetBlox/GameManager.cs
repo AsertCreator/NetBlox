@@ -364,6 +364,10 @@ public sealed class GameManager
                 break;
             }
         }
+
+        RootModel.Name = "Baseplate";
+        RootModel.UniverseName = "Default Places";
+        RootModel.AuthorId = 1;
         
         GameRegistry.ClearNewborns();
     }
@@ -389,6 +393,10 @@ public sealed class GameManager
 
             PlaceParser placeParser = new PlaceParser(this);
             placeParser.LoadPlaceMultiplexed(localpath);
+
+            RootModel.Name = Path.GetFileName(path);
+            RootModel.UniverseName = "Local Places";
+            RootModel.AuthorId = 2;
 
             GameRegistry.ClearNewborns();
         }

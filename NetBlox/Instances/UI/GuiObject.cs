@@ -138,6 +138,9 @@ public class GuiObject : GuiBase2d
 
         if (ClipsDescendants && !inside)
             return null;
+        
+        if (!Visible)
+            return null;
 
         for (int i = 0; i < instances.Values.Length; i++)
         {

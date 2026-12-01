@@ -11,10 +11,12 @@ local RunService = game:GetService("RunService");
 local UserInputService = game:GetService("UserInputService");
 local CoreReplicatedStorage = game:GetService("CoreReplicatedStorage");
 
-local DebugMode = true;
+local DebugMode = false; -- this breaks Sidebar.lua
 local HumanoidControllerTextLabel;
 local WalkTargetUpdateInterval = 1 / 20;
 
+local CharacterResetEvent = CoreReplicatedStorage:WaitForChild("CharacterResetEvent");
+local CharacterRequestEvent = CoreReplicatedStorage:WaitForChild("CharacterRequestEvent");
 local CharacterSetWalkToPointEvent = CoreReplicatedStorage:WaitForChild("CharacterSetWalkToPointEvent");
 
 local function SetCameraTargetCharacter(character) 
@@ -164,8 +166,10 @@ HumanoidController.AttachCharacterMovementController = function()
 end
 
 HumanoidController.RequestCharacter = function()
-    local CharacterRequestEvent = CoreReplicatedStorage:WaitForChild("CharacterRequestEvent");
     CharacterRequestEvent:FireServer();
+end
+HumanoidController.ResetCharacter = function()
+    CharacterResetEvent:FireServer();
 end
 
 if DebugMode then

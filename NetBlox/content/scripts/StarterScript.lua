@@ -39,6 +39,9 @@ function ConnectToServer()
 
     if not CA_DisableDefaultClientBehavior then
         ScriptContext:AddCoreScriptLocal("CoreScripts/ClientGameplayInit", RobloxGui);
+        game.Loaded:Connect(function() 
+            ScriptContext:AddCoreScriptLocal("CoreScripts/Sidebar", RobloxGui);
+        end)
     end
 end
 function StartApplication()

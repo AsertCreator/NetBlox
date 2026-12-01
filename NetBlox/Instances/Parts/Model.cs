@@ -170,6 +170,24 @@ public class Model : PVInstance
         }
     }
 
+    [ScriptCallable(RequiredLevel = SimpleSecurityCapabilityLevel.LocalUser)]
+    public void BreakJoints()
+    {
+        Instance[] instances = GetDescendants();
+
+        for (int i = 0; i < instances.Length; i++)
+        {
+            if (instances[i] is Weld weld)
+                weld.Destroy();
+            else if (instances[i] is Glue glue)
+                glue.Destroy();
+            else if (instances[i] is Snap snap)
+                snap.Destroy();
+            else if (instances[i] is BasePart basePart)
+                basePart.Anchored = false;
+        }
+    }
+
     // wow how helpful of you vscode copilot
     public Vector3 TransformDisplacementForCollisionalSliding(Vector3 displacement)
     {
