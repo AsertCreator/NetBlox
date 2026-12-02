@@ -233,6 +233,8 @@ public sealed class GameManager
     }
     private SchedulerTaskResult DoHeartbeat(GameSchedulerTask heartbeatTask)
     {
+        heartbeatStopwatch.Restart();
+
         if (DestructionTimetable.Count > 0)
         {
             bool hadRemovedAnything;
@@ -259,11 +261,9 @@ public sealed class GameManager
             while (hadRemovedAnything && DestructionTimetable.Count > 0);
         }
 
-        heartbeatStopwatch.Restart();
         LateInitializationAndActivation();
         PhysicsSolver?.Step();
         TryGetEventForId(GameEvent.EVENT_HEARTBEAT)?.Fire();
-        heartbeatStopwatch.Stop();
 
         if (!GameScheduler.PreferUncapped)
             heartbeatTask.WaitingTimeTarget = TimestampInTheFuture(TimeSpan.FromSeconds(1 / 60f) - heartbeatStopwatch.Elapsed);

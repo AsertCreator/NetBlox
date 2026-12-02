@@ -1,4 +1,5 @@
 using NetBlox.Runtime;
+using NetBlox.Structs;
 
 namespace NetBlox;
 
@@ -26,6 +27,7 @@ public class GameSchedulerTask
     public int ElapsedMicroseconds;
     public int ReentrancyLevel;
     public object? UserData;
+    public BrickColor DebugColor = BrickColor.Random();
 
     public virtual SchedulerTaskResult Execute()
     {

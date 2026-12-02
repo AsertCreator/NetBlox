@@ -122,10 +122,8 @@ public sealed class GameRenderer
                 GameManager.Shutdown();
             }
 
-            RenderStopwatch.Stop();
-
             if (!GameManager.GameScheduler.PreferUncapped)
-                thisJob.WaitingTimeTarget = GameManager.TimestampInTheFuture(TimeSpan.FromSeconds(1 / (float)PreferredFPS) - RenderStopwatch.Elapsed);
+                thisJob.WaitingTimeTarget = GameManager.TimestampInTheFuture(TimeSpan.FromSeconds(1 / (double)PreferredFPS) - RenderStopwatch.Elapsed);
 
             if (GameManager.ShuttingDown)
                 return SchedulerTaskResult.CompletedSuccess;

@@ -87,3 +87,5 @@ function CreateTestingView()
 end
 
 CreateTestingView().Parent = MainGuiFrame;
+
+game.PhysicsEnabled = false;

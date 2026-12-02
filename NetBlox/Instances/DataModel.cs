@@ -34,6 +34,12 @@ public class DataModel : ServiceProvider
     [NotReplicated]
     [ScriptCallable(RequiredLevel = SimpleSecurityCapabilityLevel.LocalUser, SetValueLevel = SimpleSecurityCapabilityLevel.RobloxEngine)]
     public string UniverseName { get; set; } = "";
+    [ScriptCallable(RequiredLevel = SimpleSecurityCapabilityLevel.RobloxScript)]
+    public bool PhysicsEnabled
+    {
+        get => GameManager.PhysicsSolver!.CanRun;
+        set => GameManager.PhysicsSolver!.CanRun = value;
+    }
     
     [ScriptCallable(RequiredLevel = SimpleSecurityCapabilityLevel.LocalUser)]
     public LuaEvent Loaded { get; } = new LuaEvent();

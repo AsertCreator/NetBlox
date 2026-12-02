@@ -378,9 +378,9 @@ public class WorkspaceRendererViewport : RendererViewport
         float ms = 0;
         for (int i = 0; i < count; i++)
         {
-            BrickColor brickColor = BrickColor.MediumStoneGrey;
+            BrickColor brickColor = BrickColor.Black;
             if (lastperfEntry[i].Task != null)
-                brickColor = BrickColor.AllBrickColors[lastperfEntry[i].Task!.GetHashCode() % BrickColor.AllBrickColors.Length];
+                brickColor = lastperfEntry[i].Task!.DebugColor;
             
             string name = "Idle";
             if (lastperfEntry[i].Task != null)

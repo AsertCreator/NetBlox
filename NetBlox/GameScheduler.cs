@@ -224,7 +224,7 @@ public sealed class GameScheduler
 
             if (ranNoTasks)
             {
-                long microseconds = (long)closestWaitingTime - (long)GameManager.CurrentGlobalTimestamp() - 30;
+                long microseconds = (long)closestWaitingTime - (long)GameManager.CurrentGlobalTimestamp() - 8;
 
                 if (IsWindows)
                 {
