@@ -117,10 +117,10 @@ public class Humanoid : Instance
 
             ttlength = MathF.Sqrt(ttlength);
 
-            int fps = 60;
+            float fps = 60;
 
             if (GameManager.GameRenderer != null)
-                fps = GameManager.GameRenderer.PreferredFPS;
+                fps = GameManager.GameRenderer.FPS;
 
             if ((tdPrimaryPartPos - tdWalkToPointPos).Length() < 0.001f)
             {
@@ -150,7 +150,7 @@ public class Humanoid : Instance
                     coordinateFrame.Orientation = Raymath.QuaternionToMatrix(quaternion);
                     coordinateFrame.Position = model.PrimaryPart.Position;
 
-                    Vector3 newtranslation = model.TransformDisplacementForCollisionalSliding(new Vector3(totalTranslationX, 0, totalTranslationZ));
+                    Vector3 newtranslation = model.TransformDisplacementForCollisionalSliding_Humanoid(new Vector3(totalTranslationX, 0, totalTranslationZ));
                     coordinateFrame.Position += newtranslation;
 
                     model.PivotTo(coordinateFrame);

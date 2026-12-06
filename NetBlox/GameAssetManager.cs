@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Reflection;
 using NetBlox.Instances;
 using NetBlox.Runtime;
 using NetBlox.Structs;
@@ -59,10 +60,20 @@ public sealed class GameAssetManager
             string contentDirectoryAtProcessPath = Path.Combine(executableDirectory, "content/");
 
             if (!Directory.Exists(contentDirectoryAtProcessPath))
-                throw new InvalidOperationException(contentDirectoryAtProcessPath + " cannot be used as a content directory; no more candidates");
+                Trace.TraceError(contentDirectoryAtProcessPath + " cannot be used as a content directory; skipping...");
             else
             {
                 ContentDirectory = contentDirectoryAtProcessPath;
+                return;
+            }
+
+            string contentDirectoryAtNetBloxAssembly = Path.Combine(Path.GetDirectoryName(Assembly.GetCallingAssembly().Location)!, "content/");
+
+            if (!Directory.Exists(contentDirectoryAtNetBloxAssembly))
+                throw new InvalidOperationException(contentDirectoryAtNetBloxAssembly + " cannot be used as a content directory; no more candidates");
+            else
+            {
+                ContentDirectory = contentDirectoryAtNetBloxAssembly;
                 return;
             }
         }

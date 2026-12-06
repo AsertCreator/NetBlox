@@ -29,6 +29,16 @@
             "projectPath": "${workspaceFolder}/NetBloxClient/NetBloxClient.csproj"
         }, 
         {
+            "name": "C#: NetBloxClient DuoHost Crossroads",
+            "type": "coreclr",
+            "request": "launch",
+            "program": "${workspaceFolder}/NetBloxClient/bin/Debug/net10.0/NetBloxClient.dll",
+            "cwd": "${workspaceFolder}/NetBloxClient/bin/Debug/net10.0",
+            "launchSettingsFilePath": "${workspaceFolder}/NetBloxClient/Properties/launchSettings.json",
+            "launchSettingsProfile": "NetBloxClient (DuoHost Crossroads)",
+            "preLaunchTask": "dotnet: build"
+        },
+        {
             "name": "C#: NetBloxClient Application",
             "type": "coreclr",
             "request": "launch",

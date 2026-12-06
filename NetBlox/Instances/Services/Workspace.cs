@@ -90,6 +90,69 @@ public class Workspace : Model
         }
     }
 
+    public TraceResult Trace_SweepBox(BasePart primary, Vector3 from, Vector3 to, TraceCallback? traceCallback)
+    {
+        TraceResult traceResult = default;
+        traceResult.Workspace = this;
+        traceResult.Callback = traceCallback;
+        traceResult.Start = from;
+        traceResult.HitPart = null;
+        traceResult.Fraction = 1;
+        traceResult.Normal = default;
+        traceResult.End = to;
+
+        if (children.Count == 0)
+            return traceResult;
+        
+        // TODO: custom tracing
+
+        Debug.Assert(GameManager.PhysicsSolver != null);
+
+        DynamicTree.SweepCastFilterPost post = delegate(DynamicTree.SweepCastResult result)
+        {
+            RigidBodyShape? rigidBodyShape = result.Entity as RigidBodyShape;
+            if (rigidBodyShape == null)
+                return false;
+            BasePart? basePart = GameManager.PhysicsSolver.ResolvePartForShape(rigidBodyShape);
+            if (basePart == null)
+                return false;
+            traceResult.Fraction = result.Lambda;
+            traceResult.Normal = result.Normal;
+            traceResult.HitPart = basePart;
+            if (traceCallback != null)
+                return traceCallback(basePart, ref traceResult);
+            return true;
+        };
+
+        IDynamicTreeProxy? proxy = default;
+        JVector normal = default;
+        JVector pointA = default;
+        JVector pointB = default;
+        float lambda = default;
+        bool hit = GameManager.PhysicsSolver.LocalWorld.DynamicTree.SweepCastBox(primary.Size / 2, primary.QuaternionRotation, primary.Position, 
+            to - from, 1, null, post, out proxy, out pointA, out pointB, out normal, out lambda);
+
+        RigidBodyShape? rigidBodyShape = proxy as RigidBodyShape;
+        if (rigidBodyShape != null)
+        {
+            BasePart? basePart = GameManager.PhysicsSolver.ResolvePartForShape(rigidBodyShape);
+            
+            traceResult.Fraction = lambda;
+            traceResult.Normal = normal;
+            traceResult.HitPart = basePart;
+
+            return traceResult;
+        }
+        else
+        {
+            traceResult.Fraction = 1;
+            traceResult.Normal = default;
+            traceResult.HitPart = null;
+
+            return traceResult;
+        }
+    }
+
     /// <summary>
     /// Makes joints between these parts. Horrifyingly slow, please never call this
     /// </summary>

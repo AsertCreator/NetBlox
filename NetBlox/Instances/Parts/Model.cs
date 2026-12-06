@@ -62,6 +62,24 @@ public class Model : PVInstance
         for (int i = 0; i < instances.Length; i++)
             instances[i].Position += delta;
     }
+
+    public BasePart? TruePrimary()
+    {
+        BasePart? primary = PrimaryPart;
+        BasePart[] instances = GetPartDescendants();
+
+        if (primary == null)
+            primary = FindFirstChild_Fast("HumanoidRootPart") as BasePart;
+        if (primary == null)
+            primary = FindFirstChild_Fast("Torso") as BasePart;
+        if (primary == null)
+            primary = instances[0];
+        if (primary == null)
+            return null;
+        
+        return primary;
+    }
+
     /// <summary>
     /// Moves and rotates the Model to your specified CFrame. This method causes the network replication for
     /// CoordinateFrame property. If you replicate the resulting position and orientation in other ways, then
@@ -73,15 +91,9 @@ public class Model : PVInstance
     {
         // o(n^tree(3))
 
-        BasePart? primary = PrimaryPart;
+        BasePart? primary = TruePrimary();
         BasePart[] instances = GetPartDescendants();
 
-        if (primary == null)
-            primary = FindFirstChild_Fast("HumanoidRootPart") as BasePart;
-        if (primary == null)
-            primary = FindFirstChild_Fast("Torso") as BasePart;
-        if (primary == null)
-            primary = instances[0];
         if (primary == null)
             return;
 
@@ -107,15 +119,9 @@ public class Model : PVInstance
     /// <param name="coordinateFrame"></param>
     public void QuietPivotTo(CoordinateFrame coordinateFrame)
     {
-        BasePart? primary = PrimaryPart;
+        BasePart? primary = TruePrimary();
         BasePart[] instances = GetPartDescendants();
 
-        if (primary == null)
-            primary = FindFirstChild_Fast("HumanoidRootPart") as BasePart;
-        if (primary == null)
-            primary = FindFirstChild_Fast("Torso") as BasePart;
-        if (primary == null)
-            primary = instances[0];
         if (primary == null)
             return;
 
@@ -139,15 +145,9 @@ public class Model : PVInstance
     /// <param name="coordinateFrame"></param>
     public void PivotTo_NonReplicating(CoordinateFrame coordinateFrame)
     {
-        BasePart? primary = PrimaryPart;
+        BasePart? primary = TruePrimary();
         BasePart[] instances = GetPartDescendants();
 
-        if (primary == null)
-            primary = FindFirstChild_Fast("HumanoidRootPart") as BasePart;
-        if (primary == null)
-            primary = FindFirstChild_Fast("Torso") as BasePart;
-        if (primary == null)
-            primary = instances[0];
         if (primary == null)
             return;
 
@@ -188,90 +188,37 @@ public class Model : PVInstance
         }
     }
 
-    // wow how helpful of you vscode copilot
-    public Vector3 TransformDisplacementForCollisionalSliding(Vector3 displacement)
+    // ...
+    public Vector3 TransformDisplacementForCollisionalSliding_Humanoid(Vector3 displacement)
     {
-        BasePart? primary = PrimaryPart;
-        Workspace workspace = Root.GetService<Workspace>();
+        BasePart? primary = TruePrimary();
         BasePart[] instances = GetPartDescendants();
+        Workspace workspace = Root.GetService<Workspace>();
 
-        if (primary == null)
-            primary = FindFirstChild_Fast("HumanoidRootPart") as BasePart;
-        if (primary == null)
-            primary = instances[0];
         if (primary == null)
             return displacement;
 
-        float halfX = MathF.Max(0.01f, primary.Size.X / 2 - 0.02f);
-        float halfY = MathF.Max(0.01f, primary.Size.Y / 2 - 0.02f);
-        float halfZ = MathF.Max(0.01f, primary.Size.Z / 2 - 0.02f);
+        const int iterations = 5;
 
-        Vector3[] offsets = [
-            new Vector3(0, -halfY, 0), default, new Vector3(0, halfY, 0),
-            new Vector3(-halfX, -halfY, -halfZ), new Vector3(-halfX, 0, -halfZ), new Vector3(-halfX, halfY, -halfZ),
-            new Vector3(-halfX, -halfY, halfZ), new Vector3(-halfX, 0, halfZ), new Vector3(-halfX, halfY, halfZ),
-            new Vector3(halfX, -halfY, -halfZ), new Vector3(halfX, 0, -halfZ), new Vector3(halfX, halfY, -halfZ),
-            new Vector3(halfX, -halfY, halfZ), new Vector3(halfX, 0, halfZ), new Vector3(halfX, halfY, halfZ)
-        ];
-
-        Vector3 result = Vector3.Zero;
-        Vector3 remaining = displacement;
-        bool isHorizontalMovement = MathF.Abs(displacement.Y) <= 0.001f;
-
-        for (int slide = 0; slide < 3 && remaining.LengthSquared() > 0.00001f; slide++)
+        for (int i = 0; i < iterations; i++)
         {
-            float nearestFraction = 1f;
-            Vector3 hitNormal = default;
-            Vector3 origin = primary.Position + result;
+            Vector3 velocity = new Vector3(displacement.X, 0, displacement.Z);
+            velocity = Vector3.Normalize(velocity) * 1;
 
-            foreach (Vector3 offset in offsets)
+            TraceResult traceResult = workspace.Trace(primary.Position, primary.Position + velocity, delegate (BasePart? x, ref TraceResult result)
             {
-                TraceCallback traceCallback = delegate (BasePart? part, ref TraceResult traceResult)
-                {
-                    if (part == null || part.IsDescendantOf(this) || !part.CanCollide)
-                        return false;
+                if (x != null && (x.IsDescendantOf(this) || !x.CanCollide))
+                    return false;
+                return true;
+            });
+            
+            Vector3 normal = traceResult.Normal;
 
-                    return !isHorizontalMovement || MathF.Abs(traceResult.Normal.Y) < 0.9f;
-                };
+            if (traceResult.Fraction < 1f) // for some reason this means that the stuff collided
+                displacement = displacement - Vector3.Dot(displacement, normal) * normal;
+        }        
 
-                TraceResult hitResults = workspace.Trace(origin + offset, origin + offset + remaining, traceCallback);
-
-                if (hitResults.HitPart != null && hitResults.Fraction < nearestFraction)
-                {
-                    nearestFraction = hitResults.Fraction;
-                    hitNormal = hitResults.Normal;
-                }
-            }
-
-            if (nearestFraction >= 1f)
-            {
-                result += remaining;
-                break;
-            }
-
-            float distance = remaining.Length();
-            float safeFraction = MathF.Max(0f, nearestFraction - 0.02f / distance);
-
-            Vector3 step = remaining * safeFraction;
-            result += step;
-            remaining -= step;
-
-            hitNormal.Y = 0;
-            if (hitNormal.LengthSquared() < 0.00001f)
-                break;
-
-            hitNormal = Vector3.Normalize(hitNormal);
-            if (Vector3.Dot(hitNormal, remaining) > 0)
-                hitNormal = -hitNormal;
-
-            float intoWall = Vector3.Dot(remaining, hitNormal);
-            if (intoWall >= 0)
-                break;
-
-            remaining -= hitNormal * intoWall;
-        }
-
-        return result;
+        return displacement;
     }
 
     public override void OnBeforePhysics()

@@ -34,7 +34,7 @@ The core and foundation of NetBlox is entirely human-written (original author [A
 | Rendering (particles)           | No           | No        |                                              |
 | Rendering (font loading)        | No           | No        |                                              |
 | Rendering (GUI)                 | No           | No        |                                              |
-| Physics                         | Yes          | No        | AI was used to figure out Model collision when using Humanoids |
+| Physics                         | No           | No        |                                              |
 | Physics (spatial grid)          | No           | No        |                                              |
 | Physics (state synchronization) | No           | No        |                                              |
 | Workspace joint maker           | Yes          | No        | AI was used to figure out all possible "surfaces of different types touching" situations |

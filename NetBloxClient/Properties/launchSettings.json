@@ -16,6 +16,10 @@
       "commandName": "Project",
       "commandLineArgs": "-EnableLuaDebugging -Pause -Server 127.0.0.1 -Port 44500"
     },
+    "NetBloxClient (DuoHost Crossroads)": {
+      "commandName": "Project",
+      "commandLineArgs": "-DefaultDuoHost"
+    },
     "NetBloxClient (in-app)": {
       "commandName": "Project",
       "commandLineArgs": "-App"

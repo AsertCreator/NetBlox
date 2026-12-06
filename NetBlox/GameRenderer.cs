@@ -40,7 +40,7 @@ public sealed class GameRenderer
     {
         GameManager = gameManager;
 
-        Raylib.SetTraceLogLevel(TraceLogLevel.Warning);
+        // Raylib.SetTraceLogLevel(TraceLogLevel.Warning);
         Raylib.SetConfigFlags(ConfigFlags.VSyncHint | ConfigFlags.HighDpiWindow | ConfigFlags.Msaa4xHint | ConfigFlags.ResizableWindow);
         Raylib.InitWindow(1600, 900, "NetBlox");
         Raylib.InitAudioDevice();
