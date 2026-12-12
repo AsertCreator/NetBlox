@@ -23,6 +23,15 @@ public static class Program
             // The default HSTS value is 30 days. You may want to change this for production scenarios, see https://aka.ms/aspnetcore-hsts.
             app.UseHsts();
         }
+        else
+        {
+            app.UseDeveloperExceptionPage();
+        }
+
+        app.UseWhen(context => !context.Request.Path.StartsWithSegments("/api") && !context.Request.Path.StartsWithSegments("/res"), x =>
+        {
+            x.UseStatusCodePagesWithReExecute("/internal/Status/{0}");
+        });
 
         app.UseHttpsRedirection();
         app.UseRouting();

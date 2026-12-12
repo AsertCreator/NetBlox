@@ -1,0 +1,66 @@
+@page "/internal/Status/{id}"
+@model StatusPageModel
+@using Microsoft.AspNetCore.WebUtilities
+@{
+    if (!ushort.TryParse((string)RouteData.Values["id"]!, out ushort statusCode))
+    {
+        ViewData["Title"] = "Unknown error";
+    }
+    else
+    {
+        ViewData["Title"] = ReasonPhrases.GetReasonPhrase(statusCode);
+    }
+}
+
+<div class="netblox-grid">
+    @try
+    {
+        <div class="netblox-perfectly-center-insides">
+            <div class="netblox-regular-padding netblox-center-text">
+                <img src="/res/images/forbidden.svg" alt="Forbidden icon" width="75" height="75">
+                <h1>@ViewData["Title"]</h1>
+                @if (statusCode == 404)
+                {
+                    <p>The thing you were looking for isn't there. Anymore. Or maybe it wasn't there to begin with.</p>
+                }
+                else if (statusCode == 403)
+                {
+                    <p>You cannot access the thing you were looking for. Try getting permission first.</p>
+                }
+                else if (statusCode == 402)
+                {
+                    <p>Pay up.</p>
+                }
+                else if (statusCode == 401)
+                {
+                    <p>You cannot access this resource .</p>
+                }
+                else if (statusCode == 500)
+                {
+                    <p>We had problems processing your request. Sorry. Try again later. Or now.</p>
+                }
+                else
+                {
+                    <p>We have literally no idea what happened.</p>
+                }
+                <br/>
+
+                @if (statusCode == 500)
+                {
+                    <a class="netblox-hoverbg-link netblox-undecorated-link netblox-margin-right" href="/">Go Home</a>
+                    <a class="netblox-hoverbg-link netblox-undecorated-link" href="@Model.OriginalPath">Refresh</a>
+                }
+                else
+                {
+                    <a class="netblox-hoverbg-link netblox-undecorated-link" href="/">Go Home</a>
+                }
+            </div>
+        </div>
+    }
+    catch
+    {
+        <h1>Fail!!!!! We fail!!!!! We're pathetic idiot stanks!!!! We must die!!!! Tomorrow!!!!</h1>
+        <p>The error handling went so wrong it failed itslef please do something about it</p>
+        <p>Ooh ee ooh ah ah ting tang walla walla bing bang</p>
+    }
+</div>

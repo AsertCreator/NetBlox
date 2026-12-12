@@ -1,0 +1,11 @@
+{
+    "compilerOptions": {
+        "target": "ESNext",
+        "module": "ESNext",
+        "moduleResolution": "bundler",
+        "paths": {
+            "/*": ["./NetBlox.Public.Web/wwwroot/*"]
+        }
+    },
+    "exclude": ["node_modules"]
+}

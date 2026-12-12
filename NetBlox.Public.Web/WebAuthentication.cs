@@ -2,7 +2,10 @@ using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
+using NetBlox.Public.Web.Database;
 
 namespace NetBlox.Public.Web;
 
@@ -10,14 +13,14 @@ public class WebAuthentication
 {
     public required long UserId;
     public required bool IsGuest;
-    public required WebDbUser DbUser;
+    public required string Username;
     public required DateTime AuthenticationExpiry;
 
     private static WebAuthentication cachedGuestAuthentication = new WebAuthentication()
     {
         UserId = -1,
         IsGuest = true,
-        DbUser = null!,
+        Username = "",
         AuthenticationExpiry = DateTime.Now.AddDays(1)
     };
     private static RSA? webAuthenticationCookieRsa;
@@ -66,7 +69,7 @@ public class WebAuthentication
             {
                 UserId = cookieParsed_userId,
                 IsGuest = false,
-                DbUser = potentialDbUser,
+                Username = potentialDbUser.Username,
                 AuthenticationExpiry = DateTime.Now.AddMonths(6)
             };
 
@@ -206,6 +209,24 @@ public class WebAuthentication
         return Convert.ToBase64String(hash);
     }
 
+    /// <summary>
+    /// Creates and serializes Server Provided Authorization data so that we save bandwidth or something. Essentially I just
+    /// envision how JavaScript scripts running on people's browsers would have to ask server info about the current user too
+    /// many times. So why not provide necessary info right in the HTML? Fewer API calls.
+    /// </summary>
+    /// <param name="webAuthentication">The WebAuthentication</param>
+    /// <returns>Serialized JSON</returns>
+    public static string SerializeSPADataSoThatWeSaveBandwidthOrSomething(WebAuthentication webAuthentication)
+    {
+        JsonObject returnedObject = new JsonObject()
+        {
+            ["UserId"] = webAuthentication.UserId,
+            ["Username"] = webAuthentication.Username,
+            ["IsGuest"] = webAuthentication.IsGuest
+        };
+        return returnedObject.ToJsonString();
+    }
+
     [MemberNotNull(nameof(webAuthenticationCookieRsa))]
     private static void EnsureRSAExists()
     {
@@ -213,9 +234,9 @@ public class WebAuthentication
         {
             // here we initialize the RSA
 
-            string? executablePath = Path.GetDirectoryName(Environment.ProcessPath);
+            string? executablePath = AppContext.BaseDirectory;
             if (executablePath == null)
-                WebFailure.FailImmediatelyDueToSetupProblem("Environment.ProcessPath's directory name is null, probably either running from root or in an unsupported envrionment");
+                WebFailure.FailImmediatelyDueToSetupProblem("AppContext.BaseDirectory's directory name is null, probably either running from root or in an unsupported envrionment");
             string cookieKeyPath = Path.Combine(executablePath, "security/cookieKey.pem");
             if (!File.Exists(cookieKeyPath))
                 WebFailure.FailImmediatelyDueToSetupProblem("Private key for signing authentication cookies not found at security/cookieKey.pem");

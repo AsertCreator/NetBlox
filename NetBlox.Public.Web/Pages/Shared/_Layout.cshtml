@@ -2,6 +2,8 @@
 @{
     WebAuthentication.ExpandExpiryDateForAkaIntermediateValidation(WebDatabase, Context);
     WebAuthentication authentication = WebAuthentication.GetForRequest(WebDatabase, Context.Request);
+
+    ViewData["Authentication"] = authentication;
 }
 
 <!DOCTYPE html>
@@ -12,6 +14,9 @@
     <title>@ViewData["Title"] - NetBlox</title>
     <link rel="stylesheet" href="/res/css/main.css"/>
     <script type="importmap"></script>
+    <script type="text/json" id="__SPA">
+        @Html.Raw(WebAuthentication.SerializeSPADataSoThatWeSaveBandwidthOrSomething(authentication))
+    </script>
 </head>
 <body>
     <header>
@@ -22,12 +27,12 @@
             <a class="netblox-hoverbg-link netblox-undecorated-link netblox-header-superlink" href="/library">Library</a>
             @if (!authentication.IsGuest)
             {
-                <a class="netblox-hoverbg-link netblox-undecorated-link netblox-header-superlink" href="/profile/@authentication.UserId">@authentication.DbUser.Username</a>
+                <a class="netblox-hoverbg-link netblox-undecorated-link netblox-header-superlink" href="/profile/@authentication.UserId">@authentication.Username</a>
             }
         </div>
     </header>
     <div class="netblox-container">
-        <main>
+        <main class="netblox-grid">
             @RenderBody()
         </main>
     </div>
@@ -38,7 +43,7 @@
                 <span>Copyright &copy; 2026. The NetBlox Project contributors</span>
             </div>
             <div class="netblox-column">
-                <a class="netblox-hoverbg-link netblox-undecorated-link" href="/about/project">About the Project</a>
+                <a class="netblox-hoverbg-link netblox-undecorated-link" href="/about">About the Project</a>
                 <a class="netblox-hoverbg-link netblox-undecorated-link" href="/privacy">Privacy Policy</a>
                 <a class="netblox-hoverbg-link netblox-undecorated-link" href="/forum">Support Forum</a>
                 <a class="netblox-hoverbg-link netblox-undecorated-link" href="/report/bug">Report a Bug</a>
@@ -48,6 +53,8 @@
             </div>
         </div>
     </footer>
+
+    <script type="module" src="/res/js/main.js"></script>
 
     @await RenderSectionAsync("Scripts", required: false)
 </body>

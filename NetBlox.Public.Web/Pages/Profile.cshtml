@@ -1,25 +1,71 @@
 @page "/profile/{id}"
+@model ProfileModel
+@using NetBlox.Public.Web.Database
 @inject WebDatabase WebDatabase
 @{
-    if (!long.TryParse((string)RouteData.Values["id"]!, out long userId))
-    {
-        ViewData["Title"] = "Profile Viewer";
-        StatusCode(404);
-        return;
-    }
+    Errors.GetUserFriendCountError friendCountError = Errors.GetUserFriendCountError.None;
+    Errors.GetUserFollowerCountError followerCountError = Errors.GetUserFollowerCountError.None;
 
-    WebDbUser? webDbUser = WebDatabase.Users.Find(userId);
-    if (webDbUser == null)
-    {
-        ViewData["Title"] = "Profile Viewer";
-        StatusCode(404);
-    }
-    else
-    {
-        ViewData["Title"] = webDbUser.Username + "'s profile";
-    }
+    WebDbUser webDbUser = Model.ObservedUser!;
+
+    int userFriendCount = WebDatabase.TryGetUserFriendCount(webDbUser, ref friendCountError);
+    int userFollowerCount = WebDatabase.TryGetUserFollowerCount(webDbUser, ref followerCountError);
+
+    WebAuthentication authentication = WebAuthentication.GetForRequest(WebDatabase, HttpContext.Request);
+
+    string biography = WebDatabase.SafeGetUserBiography(webDbUser);
 }
 
 <div>
-    <p>Very good pricavy</p>
+    @if (webDbUser != null && webDbUser.UserStatus == WebDbUserStatus.Normal)
+    {
+        <div class="netblox-cool-background-container">
+            <div class="netblox-cool-background-internal" style="background-color: @webDbUser.GetPlayerColor().WebColor3.ToWebHexCode()">
+            </div>
+            <div class="netblox-user-profile-header-details">
+                <h1>@webDbUser.Username</h1>
+                <span>@userFollowerCount followers</span>
+                <span class="netblox-singular-bullet-point"></span>
+                <span>@userFriendCount friends</span>
+            </div>
+            <div class="netblox-user-profile-header-actions">
+                <div class="netblox-user-profile-header-actions-internal">
+                    @if (authentication.IsGuest)
+                    {
+                        <button class="netblox-button-regular-action" disabled>Befriend</button>
+                        <button class="netblox-button-regular-action" disabled>Follow</button>
+                    }
+                    else
+                    {
+                        if (authentication.UserId == webDbUser.Id)
+                        {
+                            <button class="netblox-button-regular-action">Edit profile...</button>
+                        }
+                        else
+                        {
+                            <button class="netblox-button-regular-action">Befriend</button>
+                            <button class="netblox-button-regular-action">Follow</button>
+                        }
+                    }
+                </div>
+            </div>
+        </div>
+        <div>
+            <h2>Biography</h2>
+            <p>
+                @if (biography == "")
+                {
+                    <i class="netblox-secondary-text">No description</i>
+                }
+                else
+                {
+                    @biography
+                }
+            </p>
+        </div>
+    }
+    else
+    {
+        <p>User not found</p>
+    }
 </div>

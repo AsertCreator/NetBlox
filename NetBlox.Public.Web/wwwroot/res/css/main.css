@@ -15,13 +15,43 @@ body {
     font-family: 'Trebuchet MS', 'Lucida Sans Unicode', 'Lucida Grande', 'Lucida Sans', Arial, sans-serif;
     height: 100vh;
 }
+main {
+    flex: 1;
+}
+
+.netblox-regular-padding {
+    padding: 10px;
+}
+
 .netblox-bold {
     font-weight: bold;
+}
+.netblox-center-text {
+    text-align: center;
+}
+.netblox-secondary-text {
+    opacity: 0.5;
+}
+.netblox-grid {
+    display: grid;
+}
+.netblox-perfectly-center-insides {
+    display: flex;
+    justify-content: center;
+    align-items: center;
 }
 .netblox-undecorated-link {
     color: inherit;
     text-decoration: none;
 }
+.netblox-margin-right {
+    margin-right: 30px;
+}
+
+.netblox-slight-background {
+    background-color: #80808080;
+}
+
 .netblox-hoverbg-link {
     position: relative;
 }
@@ -50,11 +80,12 @@ header {
     position: sticky;
     top: 0px;
     backdrop-filter: blur(40px) brightness(75%);
+    z-index: 100;
 }
 
 .netblox-header-container {
     max-width: 100%;
-    height: 1.3em;
+    height: auto;
     padding-inline-start: 10px;
     padding-block-start: 6px;
     padding-block-end: 6px;
@@ -76,8 +107,30 @@ header {
     margin-right: 30px;
 }
 
+hr {
+    border-left: none;
+    border-right: none;
+    border-top: none;
+    border-bottom: var(--textcolor-body) 1px solid;
+    opacity: 0.5;
+}
+
 footer {
     backdrop-filter: brightness(75%);
+}
+
+blockquote {
+    position: relative;
+}
+blockquote::before {
+    content: '\00a0';
+    position: absolute;
+    background-color: #808080;
+    width: 6px;
+    height: 100%;
+    z-index: -1;
+    left: -20px;
+    opacity: 0.5;
 }
 
 .netblox-footer-container {
@@ -102,4 +155,86 @@ footer {
     padding: 0;
     list-style-type: none;
     flex-direction: column;
+}
+
+.netblox-singular-bullet-point {
+    display: inline-block;
+    width: 6px;
+    height: 6px;
+    background-color: currentColor;
+    border-radius: 50%;
+    vertical-align: middle;
+    margin-left: 4px;
+    margin-right: 4px;
+    margin-bottom: 2px;
+}
+
+.netblox-user-profile-header-details {
+    display: inline-block;
+    width: fit-content;
+}
+.netblox-user-profile-header-details > h1 {
+    width: fit-content;
+    margin-block-start: 0px;
+    margin-block-end: 10px;
+}
+
+.netblox-user-profile-header-actions {
+    display: inline-block;
+    width: fit-content;
+    height: 100%;
+}
+.netblox-user-profile-header-actions-internal {
+    display: flex;
+    height: 100%;
+    gap: 14px;
+}
+
+.netblox-cool-background-container {
+    position: relative;
+    isolation: isolate;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-top: 10px;
+    padding-bottom: 10px;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+.netblox-cool-background-internal {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    left: -30px;
+    width: calc(100% + 60px);
+    height: 100%;
+    opacity: 0.3;
+}
+
+.netblox-button-regular-action {
+    padding-left: 20px;
+    padding-right: 20px;
+    padding-top: 7px;
+    padding-bottom: 7px;
+    font-size: 1.1em;
+    font-family: inherit;
+    background-color: #666;
+    border-style: solid;
+    border-color: #666;
+    border-width: 1px;
+    border-radius: 8px;
+    color: inherit;
+}
+.netblox-button-regular-action:hover {
+    background-color: #686868;
+    border-color: #686868;
+}
+.netblox-button-regular-action:active {
+    background-color: #636363;
+    border-color: #666;
+}
+.netblox-search-box > input {
+    box-sizing: border-box;
+    width: 100%;
 }
