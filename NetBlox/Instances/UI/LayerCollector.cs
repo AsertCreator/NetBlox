@@ -17,16 +17,31 @@ public class LayerCollector : GuiBase2d
     {
     }
 
+    private RentedSpan<GuiObject> GetChildrenGuiObjects_Fast()
+    {
+        using RentedSpan<Instance?> rchildren = GetChildren_Fast();
+        RentedSpan<GuiObject> rguiobjects = new RentedSpan<GuiObject>(rchildren.Values.Length);
+        int i = 0, j = 0;
+
+        for (; i < rchildren.Values.Length; i++) {
+            GuiObject? gui = rchildren.Values[i] as GuiObject;
+            if (gui != null)
+                rguiobjects.Values[j++] = gui;
+        }
+
+        rguiobjects.Values = rguiobjects.Values.Slice(0, j);
+        rguiobjects.Values.Sort((x, y) => y.ZIndex.CompareTo(x.ZIndex));
+        
+        return rguiobjects;
+    }
+
     public GuiObject? GetCandidateAt(Vector2 vector2)
     {
-        for (int i = 0; i < children.Count; i++)
+        using RentedSpan<GuiObject> guiChildren = GetChildrenGuiObjects_Fast();
+
+        for (int i = 0; i < guiChildren.Values.Length; i++)
         {
-            Instance? instance = GameManager.GameRegistry.GetLocalInstanceById(children[i]);
-            if (instance == null)
-                continue;
-            GuiObject? guiObject = instance as GuiObject;
-            if (guiObject == null)
-                continue;
+            GuiObject guiObject = guiChildren.Values[i];
             GuiObject? candidate = guiObject.GetTopLevelGuiObject(vector2);
             if (candidate == null)
                 continue;
@@ -36,14 +51,11 @@ public class LayerCollector : GuiBase2d
     }
     public GuiObject? GetScrollableCandidateAt(Vector2 vector2)
     {
-        for (int i = 0; i < children.Count; i++)
+        using RentedSpan<GuiObject> guiChildren = GetChildrenGuiObjects_Fast();
+
+        for (int i = 0; i < guiChildren.Values.Length; i++)
         {
-            Instance? instance = GameManager.GameRegistry.GetLocalInstanceById(children[i]);
-            if (instance == null)
-                continue;
-            GuiObject? guiObject = instance as GuiObject;
-            if (guiObject == null)
-                continue;
+            GuiObject? guiObject = guiChildren.Values[i];
             GuiObject? candidate = guiObject.GetTopLevelScrollableGuiObject(vector2);
             if (candidate == null)
                 continue;
@@ -58,11 +70,11 @@ public class LayerCollector : GuiBase2d
         
         if (Raylib.IsMouseButtonPressed(MouseButton.Left))
             flag |= HandleMouseButton1Down(mousePosition);
-        if (Raylib.IsMouseButtonUp(MouseButton.Left))
+        if (Raylib.IsMouseButtonReleased(MouseButton.Left))
             flag |= HandleMouseButton1Up(mousePosition);
         if (Raylib.IsMouseButtonPressed(MouseButton.Right))
             flag |= HandleMouseButton2Down(mousePosition);
-        if (Raylib.IsMouseButtonUp(MouseButton.Right))
+        if (Raylib.IsMouseButtonReleased(MouseButton.Right))
             flag |= HandleMouseButton2Up(mousePosition);
         
         Vector2 vector2 = Raylib.GetMouseWheelMoveV();

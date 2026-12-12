@@ -96,6 +96,8 @@ public static class UDimBridge
                 return DynValue.NewCallback(delegate (ScriptExecutionContext executionContext, CallbackArguments args)
                 {
                     DynValue dynValue = args[1];
+                    if (dynValue.Type != DataType.UserData)
+                        return DynValue.False;
                     if (dynValue.UserData.Object is not UDimDescriptor udimd)
                         return DynValue.False;
                     if (udimd.Value == Value)
@@ -122,13 +124,17 @@ public static class UDimBridge
             udimmeta["__metatable"] = "Locked";
             udimmeta["new"] = DynValue.NewCallback(delegate (ScriptExecutionContext executionContext, CallbackArguments args)
             {
-                if (args.Count == 2)
+                if (args.Count == 0)
+                {
+                    return DynValue.NewUserData(PushUserData(gameManager, default));
+                }
+                else if (args.Count == 2)
                 {
                     float scale = (float)args[0].CheckType("UDim.new", DataType.Number).Number;
                     float offset = (float)args[1].CheckType("UDim.new", DataType.Number).Number;
                     return DynValue.NewUserData(PushUserData(gameManager, new UDim(scale, offset)));
                 }
-                throw new ScriptRuntimeException("UDim.new requires 2 number arguments");
+                throw new ScriptRuntimeException("UDim.new requires 0 or 2 number arguments");
             });
             udimmodule.Frozen = false;
             udimmodule.MetaTable = udimmeta;
@@ -144,7 +150,15 @@ public static class UDimBridge
     }
     public static UserData PushUserData(GameManager gameManager, UDim value)
     {
+        UserData? userData = gameManager.LocalRuntimeCache.RetrieveFromCache(nameof(UDimBridge), value);
+        if (userData != null)
+            return userData;
+
         var obj = new UDimDescriptor(gameManager, value);
-        return UserData.Create(obj, obj).UserData;
+        userData = UserData.Create(obj, obj).UserData;
+
+        gameManager.LocalRuntimeCache.PutToCache(nameof(UDimBridge), value, userData);
+
+        return userData;
     }
 }

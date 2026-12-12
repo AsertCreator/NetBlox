@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Numerics;
 using System.Reflection.Metadata;
 using NetBlox.Instances.Parts;
+using NetBlox.Instances.Services;
 
 namespace NetBlox.Network;
 
@@ -23,6 +24,7 @@ public sealed class NPPhysicsUpdate : NetworkPacketHandler
             bw.Write(allitems[i].NewOrientation.X);
             bw.Write(allitems[i].NewOrientation.Y);
             bw.Write(allitems[i].NewOrientation.Z);
+            bw.Write(allitems[i].NewOrientation.W);
             bw.Write(allitems[i].NewLinearVelocity.X);
             bw.Write(allitems[i].NewLinearVelocity.Y);
             bw.Write(allitems[i].NewLinearVelocity.Z);
@@ -62,18 +64,23 @@ public sealed class NPPhysicsUpdate : NetworkPacketHandler
                 InstanceID instanceId = br.ReadUInt64();
                 BasePart? basePart = gm.GameRegistry.GetLocalInstanceById(instanceId) as BasePart;
 
-                if (basePart == null)
+                /*Players players = gm.RootModel.GetService<Players>();*/
+
+                if (basePart == null /* || (players.LocalPlayer != null && players.LocalPlayer.Character != null && players.LocalPlayer.Character.IsAncestorOf(basePart))*/)
                 {
-                    ms.Position += 4 * 3 * 4;
+                    ms.Position += 4 * 3 * 4 + 4;
                     continue;
                 }
 
-                basePart.Position = new Vector3(br.ReadSingle(), br.ReadSingle(), br.ReadSingle());
-                basePart.Rotation = new Vector3(br.ReadSingle(), br.ReadSingle(), br.ReadSingle());
-                basePart.Velocity = new Vector3(br.ReadSingle(), br.ReadSingle(), br.ReadSingle());
-                basePart.AngularVelocity = new Vector3(br.ReadSingle(), br.ReadSingle(), br.ReadSingle());
+                lock (basePart.DefferedUpdateStateLock)
+                {
+                    basePart.DefferedPosition = new Vector3(br.ReadSingle(), br.ReadSingle(), br.ReadSingle());
+                    basePart.DefferedRotation = new Quaternion(br.ReadSingle(), br.ReadSingle(), br.ReadSingle(), br.ReadSingle());
+                    basePart.DefferedVelocity = new Vector3(br.ReadSingle(), br.ReadSingle(), br.ReadSingle());
+                    basePart.DefferedAngularVelocity = new Vector3(br.ReadSingle(), br.ReadSingle(), br.ReadSingle());
 
-                basePart.UpdateState();
+                    basePart.DefferedUpdateState = true;
+                }
             }
         }
     }

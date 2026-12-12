@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Diagnostics;
 using MoonSharp.Interpreter;
 using NetBlox.Instances.Services;
@@ -19,7 +20,7 @@ namespace NetBlox.Instances;
 /// </summary>
 
 [ExplorerIconIndex(0)]
-public class Instance
+public class Instance : INotifyPropertyChanged
 {
     public struct InstanceInitializationSettings
     {
@@ -65,10 +66,22 @@ public class Instance
                     }
                 }
 
-                myParent?.children.Remove(InstanceID);
-                myParent?.OnChildRemoved(this);
-                value?.children.Add(InstanceID);
-                value?.OnChildAdded(this);
+                if (myParent != null)
+                {
+                    lock (myParent.childrenLock)
+                    {
+                        myParent.children.Remove(InstanceID);
+                        myParent.OnChildRemoved(this);
+                    }
+                }
+                if (value != null)
+                {
+                    lock (value.childrenLock)
+                    {
+                        value?.children.Add(InstanceID);
+                        value?.OnChildAdded(this);
+                    }
+                }
 
                 if (myParent != null)
                 {
@@ -96,17 +109,19 @@ public class Instance
                     if (agent != null)
                         agent.DeltaReparentInstance(this);
                 }
+
+                InvokeAncestryChanged(this, value);
+                
                 if (IsPartOfDataModel && !InitializationSettings.HasEverBeenAPartOfReplicatableDataModel && Replicatable)
                 {
                     InitializationSettings.HasEverBeenAPartOfReplicatableDataModel = true;
                     ReplicationAgentIfServer?.DeltaAddNewInstance(this);
                 }
-
-                InvokeAncestryChanged(this, value);
             }
         }
     }
 
+    [PropertyChanged.DoNotNotify]
     public bool IsPartOfDataModel
     {
         get
@@ -167,9 +182,16 @@ public class Instance
     public LuaEvent DescendantRemoved { get; set; } = new();
     [ScriptCallable(RequiredLevel = SimpleSecurityCapabilityLevel.LocalUser)]
     public LuaEvent AncestryChanged { get; set; } = new();
+    [ScriptCallable(RequiredLevel = SimpleSecurityCapabilityLevel.LocalUser)]
+    public LuaEvent Destroying { get; set; } = new();
+    [ScriptCallable(RequiredLevel = SimpleSecurityCapabilityLevel.LocalUser)]
+    public LuaEvent Changed { get; set; } = new();
+
+    public bool TemporarilySuppressPropertyChangeNetworkReplication;
 
     private Dictionary<string, ulong> fastNameLookup = [];
     private Instance? parentCache;
+    private object childrenLock = new();
 
     public bool ParentLocked;
     public int ViewportIndex;
@@ -179,8 +201,11 @@ public class Instance
     public readonly GameManager GameManager;
 
     public event EventHandler<string>? OnNativeChildRenamedOrAdded;
+    public event PropertyChangedEventHandler? PropertyChanged;
 
+    [PropertyChanged.DoNotNotify]
     public DataModel Root => GameManager.RootModel;
+    [PropertyChanged.DoNotNotify]
     public Instance? ParentService
     {
         get
@@ -193,6 +218,7 @@ public class Instance
         }
     }
 
+    [PropertyChanged.DoNotNotify]
     public virtual int AliveChildrenCount
     {
         get
@@ -211,7 +237,9 @@ public class Instance
         }
     }
 
+    [PropertyChanged.DoNotNotify]
     public ReplicationAgent? ReplicationAgent => ReplicationAgentIfClient ?? ReplicationAgentIfServer;
+    [PropertyChanged.DoNotNotify]
     public ReplicationAgent? ReplicationAgentIfClient
     {
         get
@@ -226,6 +254,7 @@ public class Instance
             return null;
         }
     }
+    [PropertyChanged.DoNotNotify]
     public ReplicationAgent? ReplicationAgentIfServer
     {
         get
@@ -240,6 +269,7 @@ public class Instance
             return null;
         }
     }
+    [PropertyChanged.DoNotNotify]
     public bool Replicatable
     {
         get
@@ -256,11 +286,13 @@ public class Instance
         }
     }
 
+    [PropertyChanged.DoNotNotify]
     public Instance[] EvalutedChildren => GetChildren();
 
     public GlobalTimestamp ShouldBeDestroyedBy = GlobalTimestamp.MaxValue;
 
     public ulong parentid = 0;
+    public readonly Dictionary<string, LuaEvent> perPropertyChangedEvents = [];
     public readonly List<ulong> children = [];
     public readonly List<GameEvent> registeredEvents = [];
 
@@ -386,7 +418,7 @@ public class Instance
     }
 
     [ScriptCallable(RequiredLevel = SimpleSecurityCapabilityLevel.LocalUser)]
-    public Instance? FindFirstChild(string name)
+    public virtual Instance? FindFirstChild(string name)
     {
         for (int i = 0; i < children.Count; i++)
         {
@@ -399,7 +431,7 @@ public class Instance
         return null;
     }
     [ScriptCallable(RequiredLevel = SimpleSecurityCapabilityLevel.LocalUser)]
-    public Instance? FindFirstChildOfClass(string className)
+    public virtual Instance? FindFirstChildOfClass(string className)
     {
         for (int i = 0; i < children.Count; i++)
         {
@@ -412,7 +444,7 @@ public class Instance
         return null;
     }
     [ScriptCallable(RequiredLevel = SimpleSecurityCapabilityLevel.LocalUser)]
-    public Instance? FindFirstChildWhichIsA(string className)
+    public virtual Instance? FindFirstChildWhichIsA(string className)
     {
         for (int i = 0; i < children.Count; i++)
         {
@@ -556,6 +588,9 @@ public class Instance
             gameEvent.UnregisterInstance(this);
         }
 
+        if (Destroying.HasConnections || Destroying.HasWaiters)
+            Destroying.Fire([]);
+
         Parent = null;
         ParentLocked = true;
 
@@ -648,6 +683,15 @@ public class Instance
         }
     }
 
+    [ScriptCallable(RequiredLevel = SimpleSecurityCapabilityLevel.LocalUser)]
+    public virtual LuaEvent GetPropertyChangedSignal(string propertyName)
+    {
+        if (perPropertyChangedEvents.TryGetValue(propertyName, out LuaEvent? luaEvent))
+            return luaEvent;
+        perPropertyChangedEvents[propertyName] = new LuaEvent();
+        return perPropertyChangedEvents[propertyName];
+    }
+
     //
     //  Below are methods and properties marked by Roblox as deprecated
     //
@@ -691,36 +735,50 @@ public class Instance
 
     public void InvokeChildAdded(Instance value)
     {
-        ChildAdded.Fire([DynValue.NewUserData(InstanceBridge.PushUserData(GameManager, value))]);
+        if (ChildAdded.HasConnections || ChildAdded.HasWaiters)
+            ChildAdded.Fire([DynValue.NewUserData(InstanceBridge.PushUserData(GameManager, value))]);
     }
     public void InvokeChildRemoved(Instance value)
     {
-        ChildRemoved.Fire([DynValue.NewUserData(InstanceBridge.PushUserData(GameManager, value))]);
+        if (ChildRemoved.HasConnections || ChildRemoved.HasWaiters)
+            ChildRemoved.Fire([DynValue.NewUserData(InstanceBridge.PushUserData(GameManager, value))]);
     }
     public void InvokeDescendantAdded(Instance value)
     {
-        DescendantAdded.Fire([DynValue.NewUserData(InstanceBridge.PushUserData(GameManager, value))]);
+        if (DescendantAdded.HasConnections || DescendantAdded.HasWaiters)
+            DescendantAdded.Fire([DynValue.NewUserData(InstanceBridge.PushUserData(GameManager, value))]);
         if (Parent == null)
             return;
+            
         Parent.InvokeDescendantAdded(value);
     }
     public void InvokeDescendantRemoved(Instance value)
     {
-        DescendantRemoved.Fire([DynValue.NewUserData(InstanceBridge.PushUserData(GameManager, value))]);
+        if (DescendantRemoved.HasConnections || DescendantRemoved.HasWaiters)
+            DescendantRemoved.Fire([DynValue.NewUserData(InstanceBridge.PushUserData(GameManager, value))]);
         if (Parent == null)
             return;
+
         Parent.InvokeDescendantRemoved(value);
     }
     public void InvokeAncestryChanged(Instance child, Instance? value)
     {
         reevaluateDataModelDescedancy = true;
-        AncestryChanged.Fire([
-            DynValue.NewUserData(InstanceBridge.PushUserData(GameManager, child)),
-            value != null ? DynValue.NewUserData(InstanceBridge.PushUserData(GameManager, value)) : DynValue.Nil
-        ]);
-        Instance[] children = GetChildren();
-        for (int i = 0; i < children.Length; i++)
-            children[i].InvokeAncestryChanged(child, value);
+
+        if (AncestryChanged.HasConnections || AncestryChanged.HasWaiters)
+        {
+            AncestryChanged.Fire([
+                DynValue.NewUserData(InstanceBridge.PushUserData(GameManager, child)),
+                value != null ? DynValue.NewUserData(InstanceBridge.PushUserData(GameManager, value)) : DynValue.Nil
+            ]);
+        }
+
+        if (AliveChildrenCount > 0)
+        {
+            Instance[] children = GetChildren();
+            for (int i = 0; i < children.Length; i++)
+                children[i].InvokeAncestryChanged(child, value);
+        }
     }
 
     /// <summary>
@@ -777,8 +835,38 @@ public class Instance
     {
         if (args.GameEvent.Id == GameEvent.EVENT_BEFORE_RENDER)
             OnBeforeRendering();
-        if (args.GameEvent.Id == GameEvent.EVENT_AFTER_RENDER)
+        else if (args.GameEvent.Id == GameEvent.EVENT_AFTER_RENDER)
             OnAfterRendering();
+        else if (args.GameEvent.Id == GameEvent.EVENT_BEFORE_PHYSICS)
+            OnBeforePhysics();
+        else if (args.GameEvent.Id == GameEvent.EVENT_AFTER_PHYSICS)
+            OnAfterPhysics();
+    }
+
+    public void EnsureMainThread()
+    {
+        GameManager.GameScheduler.EnsureMainThread();
+    }
+
+    public void OnPropertyChanged(string propertyName, object before, object after)
+    {
+        if (Root == null || InitializationStage < InitializationStage.Initializing)
+            return;
+
+        if (Changed.HasConnections || Changed.HasWaiters)
+            Changed.Fire([DynValue.NewString(propertyName)]);
+        if (perPropertyChangedEvents.TryGetValue(propertyName, out LuaEvent? luaEvent))
+        {
+            if (luaEvent.HasConnections || luaEvent.HasWaiters)
+                luaEvent.Fire([DynValue.NewString(propertyName)]);
+        }
+
+        if (!TemporarilySuppressPropertyChangeNetworkReplication)
+        {
+            ReplicationAgent? replicationAgent = ReplicationAgentIfServer;
+            if (replicationAgent != null)
+                replicationAgent.DeltaAddReplicatablePropertyChange(this, propertyName, after);
+        }
     }
 
     public override string ToString()

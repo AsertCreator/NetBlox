@@ -40,7 +40,7 @@ public class NetworkServer : Instance
     {
         public BasePart Target = bp;
         public Vector3 NewPosition = bp.Position;
-        public Vector3 NewOrientation = bp.Rotation;
+        public Quaternion NewOrientation = bp.QuaternionRotation;
         public Vector3 NewLinearVelocity = bp.Velocity;
         public Vector3 NewAngularVelocity = bp.AngularVelocity;
     }

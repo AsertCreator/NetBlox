@@ -19,6 +19,9 @@ public class Model : PVInstance
     private InstanceID primaryPart;
     private BasePart[]? partDescendants;
 
+    public object DefferedPivotTo_NonReplicating_Lock = new();
+    public CoordinateFrame? DefferedPivotTo_NonReplicating = null;
+
     public override string ClassName => nameof(Model);
 
     public Model(ulong id, GameManager gameManager) : base(id, gameManager)
@@ -59,120 +62,180 @@ public class Model : PVInstance
         for (int i = 0; i < instances.Length; i++)
             instances[i].Position += delta;
     }
-    [ScriptCallable(RequiredLevel = SimpleSecurityCapabilityLevel.LocalUser)]
-    public void PivotTo(CoordinateFrame coordinateFrame)
-    {
-        // o(n^tree(3))
 
+    public BasePart? TruePrimary()
+    {
         BasePart? primary = PrimaryPart;
         BasePart[] instances = GetPartDescendants();
 
         if (primary == null)
             primary = FindFirstChild_Fast("HumanoidRootPart") as BasePart;
         if (primary == null)
+            primary = FindFirstChild_Fast("Torso") as BasePart;
+        if (primary == null)
             primary = instances[0];
+        if (primary == null)
+            return null;
+        
+        return primary;
+    }
+
+    /// <summary>
+    /// Moves and rotates the Model to your specified CFrame. This method causes the network replication for
+    /// CoordinateFrame property. If you replicate the resulting position and orientation in other ways, then
+    /// use PivotTo_NonReplicating
+    /// </summary>
+    /// <param name="coordinateFrame"></param>
+    [ScriptCallable(RequiredLevel = SimpleSecurityCapabilityLevel.LocalUser)]
+    public void PivotTo(CoordinateFrame coordinateFrame)
+    {
+        // o(n^tree(3))
+
+        BasePart? primary = TruePrimary();
+        BasePart[] instances = GetPartDescendants();
+
         if (primary == null)
             return;
 
         Quaternion cfOrientation = Raymath.QuaternionFromMatrix(coordinateFrame.Orientation);
-        Quaternion orientationDifference = Quaternion.Inverse(primary.QuaternionRotation) * cfOrientation;
+        Quaternion orientationDifference = cfOrientation * Quaternion.Inverse(primary.QuaternionRotation);
         Vector3 ogPrimaryPosition = primary.statePosition;
 
         for (int i = 0; i < instances.Length; i++)
         {
             Vector3 localPositionDifference = instances[i].statePosition - ogPrimaryPosition;
             localPositionDifference = Vector3.Transform(localPositionDifference, orientationDifference);
-            instances[i].Position = coordinateFrame.Position + localPositionDifference;
-            instances[i].QuaternionRotation *= orientationDifference;
+
+            CoordinateFrame localCoordinateFrame = default;
+            localCoordinateFrame.Position = coordinateFrame.Position + localPositionDifference;
+            localCoordinateFrame.Orientation = Raymath.QuaternionToMatrix(orientationDifference * instances[i].QuaternionRotation);
+
+            instances[i].CFrame = localCoordinateFrame;
         }
     }
-    // wow how helpful of you vscode copilot
-    public Vector3 TransformDisplacementForCollisionalSliding(Vector3 displacement)
+    /// <summary>
+    /// This variant of PivotTo doesn't change physical representation of the BaseParts
+    /// </summary>
+    /// <param name="coordinateFrame"></param>
+    public void QuietPivotTo(CoordinateFrame coordinateFrame)
     {
-        BasePart? primary = PrimaryPart;
-        Workspace workspace = Root.GetService<Workspace>();
+        BasePart? primary = TruePrimary();
         BasePart[] instances = GetPartDescendants();
 
         if (primary == null)
-            primary = FindFirstChild_Fast("HumanoidRootPart") as BasePart;
+            return;
+
+        Quaternion cfOrientation = Raymath.QuaternionFromMatrix(coordinateFrame.Orientation);
+        Quaternion orientationDifference = cfOrientation * Quaternion.Inverse(primary.QuaternionRotation);
+        Vector3 ogPrimaryPosition = primary.statePosition;
+
+        for (int i = 0; i < instances.Length; i++)
+        {
+            Vector3 localPositionDifference = instances[i].statePosition - ogPrimaryPosition;
+            localPositionDifference = Vector3.Transform(localPositionDifference, orientationDifference);
+            instances[i].statePosition = coordinateFrame.Position + localPositionDifference;
+            instances[i].stateRotation = orientationDifference * instances[i].stateRotation;
+        }
+    }
+
+    /// <summary>
+    /// This variant of PivotTo doesn't replicate the CFrame property by usual means. You have to replicate
+    /// it by yourself somehow.
+    /// </summary>
+    /// <param name="coordinateFrame"></param>
+    public void PivotTo_NonReplicating(CoordinateFrame coordinateFrame)
+    {
+        BasePart? primary = TruePrimary();
+        BasePart[] instances = GetPartDescendants();
+
         if (primary == null)
-            primary = instances[0];
+            return;
+
+        Quaternion cfOrientation = Raymath.QuaternionFromMatrix(coordinateFrame.Orientation);
+        Quaternion orientationDifference = cfOrientation * Quaternion.Inverse(primary.QuaternionRotation);
+        Vector3 ogPrimaryPosition = primary.statePosition;
+
+        for (int i = 0; i < instances.Length; i++)
+        {
+            Vector3 localPositionDifference = instances[i].statePosition - ogPrimaryPosition;
+            localPositionDifference = Vector3.Transform(localPositionDifference, orientationDifference);
+
+            CoordinateFrame localCoordinateFrame = default;
+            localCoordinateFrame.Position = coordinateFrame.Position + localPositionDifference;
+            localCoordinateFrame.Orientation = Raymath.QuaternionToMatrix(orientationDifference * instances[i].QuaternionRotation);
+
+            instances[i].TemporarilySuppressPropertyChangeNetworkReplication = true;
+            instances[i].CFrame = localCoordinateFrame;
+            instances[i].TemporarilySuppressPropertyChangeNetworkReplication = false;
+        }
+    }
+
+    [ScriptCallable(RequiredLevel = SimpleSecurityCapabilityLevel.LocalUser)]
+    public void BreakJoints()
+    {
+        Instance[] instances = GetDescendants();
+
+        for (int i = 0; i < instances.Length; i++)
+        {
+            if (instances[i] is Weld weld)
+                weld.Destroy();
+            else if (instances[i] is Glue glue)
+                glue.Destroy();
+            else if (instances[i] is Snap snap)
+                snap.Destroy();
+            else if (instances[i] is BasePart basePart)
+                basePart.Anchored = false;
+        }
+    }
+
+    // ...
+    public Vector3 TransformDisplacementForCollisionalSliding_Humanoid(Vector3 displacement)
+    {
+        BasePart? primary = TruePrimary();
+        BasePart[] instances = GetPartDescendants();
+        Workspace workspace = Root.GetService<Workspace>();
+
         if (primary == null)
             return displacement;
 
-        float halfX = MathF.Max(0.01f, primary.Size.X / 2 - 0.02f);
-        float halfY = MathF.Max(0.01f, primary.Size.Y / 2 - 0.02f);
-        float halfZ = MathF.Max(0.01f, primary.Size.Z / 2 - 0.02f);
+        const int iterations = 5;
 
-        Vector3[] offsets = [
-            new Vector3(0, -halfY, 0), default, new Vector3(0, halfY, 0),
-            new Vector3(-halfX, -halfY, -halfZ), new Vector3(-halfX, 0, -halfZ), new Vector3(-halfX, halfY, -halfZ),
-            new Vector3(-halfX, -halfY, halfZ), new Vector3(-halfX, 0, halfZ), new Vector3(-halfX, halfY, halfZ),
-            new Vector3(halfX, -halfY, -halfZ), new Vector3(halfX, 0, -halfZ), new Vector3(halfX, halfY, -halfZ),
-            new Vector3(halfX, -halfY, halfZ), new Vector3(halfX, 0, halfZ), new Vector3(halfX, halfY, halfZ)
-        ];
-
-        Vector3 result = Vector3.Zero;
-        Vector3 remaining = displacement;
-
-        for (int slide = 0; slide < 3 && remaining.LengthSquared() > 0.00001f; slide++)
+        for (int i = 0; i < iterations; i++)
         {
-            float nearestFraction = 1f;
-            Vector3 hitNormal = default;
-            Vector3 origin = primary.Position + result;
+            Vector3 velocity = new Vector3(displacement.X, 0, displacement.Z);
+            velocity = Vector3.Normalize(velocity) * 1;
 
-            foreach (Vector3 offset in offsets)
+            TraceResult traceResult = workspace.Trace(primary.Position, primary.Position + velocity, delegate (BasePart? x, ref TraceResult result)
             {
-                TraceCallback traceCallback = delegate (BasePart? part, ref TraceResult _)
-                {
-                    return part != null && !part.IsDescendantOf(this) && part.CanCollide;
-                };
+                if (x != null && (x.IsDescendantOf(this) || !x.CanCollide))
+                    return false;
+                return true;
+            });
+            
+            Vector3 normal = traceResult.Normal;
 
-                TraceResult hitResults = workspace.Trace(origin + offset, origin + offset + remaining, traceCallback);
+            if (traceResult.Fraction < 1f) // for some reason this means that the stuff collided
+                displacement = displacement - Vector3.Dot(displacement, normal) * normal;
+        }        
 
-                if (hitResults.HitPart != null && hitResults.Fraction < nearestFraction)
-                {
-                    nearestFraction = hitResults.Fraction;
-                    hitNormal = hitResults.Normal;
-                }
-            }
-
-            if (nearestFraction >= 1f)
-            {
-                result += remaining;
-                break;
-            }
-
-            float distance = remaining.Length();
-            float safeFraction = MathF.Max(0f, nearestFraction - 0.02f / distance);
-
-            Vector3 step = remaining * safeFraction;
-            result += step;
-            remaining -= step;
-
-            hitNormal.Y = 0;
-            if (hitNormal.LengthSquared() < 0.00001f)
-                break;
-
-            hitNormal = Vector3.Normalize(hitNormal);
-            if (Vector3.Dot(hitNormal, remaining) > 0)
-                hitNormal = -hitNormal;
-
-            float intoWall = Vector3.Dot(remaining, hitNormal);
-            if (intoWall >= 0)
-                break;
-
-            remaining -= hitNormal * intoWall;
-        }
-
-        return result;
+        return displacement;
     }
 
     public override void OnBeforePhysics()
     {
         base.OnBeforePhysics();
+
         if (PrimaryPart != null && !PrimaryPart.IsDescendantOf(this))
             PrimaryPart = null;
+
+        lock (DefferedPivotTo_NonReplicating_Lock)
+        {
+            if (PrimaryPart != null && DefferedPivotTo_NonReplicating.HasValue)
+            {
+                PivotTo_NonReplicating(DefferedPivotTo_NonReplicating.Value);
+                DefferedPivotTo_NonReplicating = null;
+            }
+        }
     }
 
     public override bool IsA(string className)

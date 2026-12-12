@@ -4,6 +4,7 @@ global using InstanceID = ulong;
 using System.Diagnostics;
 using System.Numerics;
 using System.Reflection;
+using MoonSharp.VsCodeDebugger;
 using NetBlox.Instances;
 using NetBlox.Instances.Parts;
 using NetBlox.Instances.Scripts;
@@ -26,6 +27,7 @@ public sealed class GameManager
     public GameAssetManager GameAssetManager { get; private set; }
     public CloudConfiguration CloudConfiguration { get; private set; }
     public GameSchedulerTask? HeartbeatTask { get; private set; }
+    public LocalRuntimeCache LocalRuntimeCache { get; private set; }
     public DataModel RootModel { get; private set; }
     public InitializationStage CurrentPhase { get; private set; } = InitializationStage.Newborn;
     public int HeartbeatRate = 30;
@@ -43,6 +45,8 @@ public sealed class GameManager
 
     public PriorityQueue<InstanceID, GlobalTimestamp> DestructionTimetable;
 
+    public MoonSharpVsCodeDebugServer? LuaDebugServer;
+
     private Dictionary<string, GameEvent> allGameEvents = [];
     private Dictionary<string, Action> allVerbs = [];
     private Stopwatch heartbeatStopwatch = new();
@@ -54,6 +58,7 @@ public sealed class GameManager
         GameScheduler = new GameScheduler(this);
         PhysicsSolver = new PhysicsSolver(this);
         GameAssetManager = new GameAssetManager(this, false);
+        LocalRuntimeCache = new LocalRuntimeCache(this);
         NetworkMode = networkMode;
 
         DestructionTimetable = new PriorityQueue<InstanceID, GlobalTimestamp>();
@@ -228,6 +233,8 @@ public sealed class GameManager
     }
     private SchedulerTaskResult DoHeartbeat(GameSchedulerTask heartbeatTask)
     {
+        heartbeatStopwatch.Restart();
+
         if (DestructionTimetable.Count > 0)
         {
             bool hadRemovedAnything;
@@ -254,11 +261,9 @@ public sealed class GameManager
             while (hadRemovedAnything && DestructionTimetable.Count > 0);
         }
 
-        heartbeatStopwatch.Restart();
         LateInitializationAndActivation();
         PhysicsSolver?.Step();
         TryGetEventForId(GameEvent.EVENT_HEARTBEAT)?.Fire();
-        heartbeatStopwatch.Stop();
 
         if (!GameScheduler.PreferUncapped)
             heartbeatTask.WaitingTimeTarget = TimestampInTheFuture(TimeSpan.FromSeconds(1 / 60f) - heartbeatStopwatch.Elapsed);
@@ -359,6 +364,10 @@ public sealed class GameManager
                 break;
             }
         }
+
+        RootModel.Name = "Baseplate";
+        RootModel.UniverseName = "Default Places";
+        RootModel.AuthorId = 1;
         
         GameRegistry.ClearNewborns();
     }
@@ -384,6 +393,10 @@ public sealed class GameManager
 
             PlaceParser placeParser = new PlaceParser(this);
             placeParser.LoadPlaceMultiplexed(localpath);
+
+            RootModel.Name = Path.GetFileName(path);
+            RootModel.UniverseName = "Local Places";
+            RootModel.AuthorId = 2;
 
             GameRegistry.ClearNewborns();
         }
@@ -436,6 +449,14 @@ public sealed class GameManager
         {
             CurrentPhase = InitializationStage.Initializing;
 
+            if (UnpairedConsoleArguments.Contains("EnableLuaDebugging"))
+            {
+                int chosenPort = NetworkMode == NetworkMode.Client ? 41912 : 41913;
+
+                LuaDebugServer = new MoonSharpVsCodeDebugServer(chosenPort);
+                LuaDebugServer.Start();
+            }
+
             Instance[] allInstances = GameRegistry.SelectInstances(null);
             for (int i = 0; i < allInstances.Length; i++)
             {
@@ -473,6 +494,8 @@ public sealed class GameManager
             }
 
             GameRegistry.ClearNewborns();
+
+            RootModel.GetService<RunService>().Run();
         }
         catch (Exception ex)
         {

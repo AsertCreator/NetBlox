@@ -17,6 +17,7 @@ public sealed class GameRenderer
     public FontSpecification DefaultFontSpecification;
     public FontSpecification DefaultFontSpecification1_5em;
     public FontRegistry FontRegistry;
+    public CameraHandlingEventArgs CameraHandlingEventArgs;
 
     public bool IsDesktop = true;
     public bool DebugFlag = true;
@@ -25,7 +26,13 @@ public sealed class GameRenderer
 
     public int PreferredFPS = 60;
     public int DpiAwareCellSize = 1;
+    public float DeltaTime = float.PositiveInfinity;
+
+    public float FPS => 1 / (DeltaTime / 1000f);
+
+    private bool FirstFrame = true;
     private Stopwatch RenderStopwatch = new();
+    private Stopwatch DeltaTimeStopwatch = new();
     private List<RendererViewport> rendererViewports = [];
     private int rendererViewportIndex = 0;
 
@@ -33,7 +40,7 @@ public sealed class GameRenderer
     {
         GameManager = gameManager;
 
-        Raylib.SetTraceLogLevel(TraceLogLevel.Warning);
+        // Raylib.SetTraceLogLevel(TraceLogLevel.Warning);
         Raylib.SetConfigFlags(ConfigFlags.VSyncHint | ConfigFlags.HighDpiWindow | ConfigFlags.Msaa4xHint | ConfigFlags.ResizableWindow);
         Raylib.InitWindow(1600, 900, "NetBlox");
         Raylib.InitAudioDevice();
@@ -58,6 +65,7 @@ public sealed class GameRenderer
         DefaultFontSpecification1_5em.Size = DefaultFontSpecification.Size * 1.5f;
 
         FontRegistry = new FontRegistry(this);
+        CameraHandlingEventArgs = new CameraHandlingEventArgs();
 
         if (GameManager.NetworkMode == Network.NetworkMode.Server)
         {
@@ -77,10 +85,16 @@ public sealed class GameRenderer
         RendererTask = GameManager.GameScheduler.Schedule("GameRenderer", GameScheduler.SchedulerPhase.Rendering, thisJob =>
         {
             RenderStopwatch.Restart();
+            if (!FirstFrame)
+                DeltaTime = (float)DeltaTimeStopwatch.Elapsed.TotalMilliseconds;
+            DeltaTimeStopwatch.Restart();
+
+            FirstFrame = false;
 
             if (!Raylib.WindowShouldClose())
             {
-                GameManager.TryGetEventForId(GameEvent.EVENT_BEFORE_RENDER)?.Fire();
+                CameraHandlingEventArgs.CameraHandled = false;
+                GameManager.TryGetEventForId(GameEvent.EVENT_BEFORE_RENDER)?.Fire(CameraHandlingEventArgs);
 
                 if (Raylib.IsKeyPressed(KeyboardKey.F9))
                 {
@@ -108,10 +122,8 @@ public sealed class GameRenderer
                 GameManager.Shutdown();
             }
 
-            RenderStopwatch.Stop();
-
             if (!GameManager.GameScheduler.PreferUncapped)
-                thisJob.WaitingTimeTarget = GameManager.TimestampInTheFuture(TimeSpan.FromSeconds(1 / (float)PreferredFPS) - RenderStopwatch.Elapsed);
+                thisJob.WaitingTimeTarget = GameManager.TimestampInTheFuture(TimeSpan.FromSeconds(1 / (double)PreferredFPS) - RenderStopwatch.Elapsed);
 
             if (GameManager.ShuttingDown)
                 return SchedulerTaskResult.CompletedSuccess;

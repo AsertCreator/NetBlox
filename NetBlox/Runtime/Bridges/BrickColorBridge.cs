@@ -88,6 +88,8 @@ public static class BrickColorBridge
                 return DynValue.NewCallback(delegate (ScriptExecutionContext executionContext, CallbackArguments args)
                 {
                     DynValue dynValue = args[1];
+                    if (dynValue.Type != DataType.UserData)
+                        return DynValue.False;
                     if (dynValue.UserData.Object is not BrickColorDescriptor other)
                         return DynValue.False;
                     if (other.Value.Index == Value.Index)
@@ -234,7 +236,15 @@ public static class BrickColorBridge
     }
     public static UserData PushUserData(GameManager gameManager, BrickColor value)
     {
+        UserData? userData = gameManager.LocalRuntimeCache.RetrieveFromCache(nameof(BrickColorBridge), value);
+        if (userData != null)
+            return userData;
+        
         var obj = new BrickColorDescriptor(gameManager, value);
-        return UserData.Create(obj, obj).UserData;
+        userData = UserData.Create(obj, obj).UserData;
+
+        gameManager.LocalRuntimeCache.PutToCache(nameof(BrickColorBridge), value, userData);
+
+        return userData;
     }
 }

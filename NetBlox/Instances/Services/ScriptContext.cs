@@ -7,6 +7,10 @@ using Script = MoonSharp.Interpreter.Script;
 using System.Text;
 using NetBlox.Runtime.Bridges;
 using NetBlox.Testing;
+using NetBlox.Structs;
+using MoonSharp.VsCodeDebugger;
+using MoonSharp.Interpreter.Debugging;
+using System.Runtime.Serialization;
 
 namespace NetBlox.Instances.Services;
 
@@ -22,17 +26,45 @@ public class ScriptContext : Instance
     public Dictionary<Type, InstanceBridge.InstanceClassCache> InstanceClassCache = [];
 
     private Dictionary<SecurityIdentity, Dictionary<ulong, DynValue>> moduleCache = [];
+    private Dictionary<SecurityIdentity, Dictionary<ulong, GameSchedulerTask>> moduleTasks = [];
     private Dictionary<SecurityIdentity, Script> luaStates = [];
 
     public ScriptContext(ulong id, GameManager gameManager) : base(NETWORK_CONSTANT_ID, gameManager)
     {
         Name = "Script Context";
     }
+    
+    [ScriptCallable(RequiredLevel = SimpleSecurityCapabilityLevel.RobloxScript)]
+    public void AddCoreScriptLocal(string path, Instance parent)
+    {
+        AssetDownloadTask? assetDownloadTask = GameManager.GameAssetManager.QuickLoad("rbxasset://scripts/" + path + ".lua");
+        if (assetDownloadTask == null)
+            throw new Exception("Couldn't start CoreScript asset download task");
+
+        assetDownloadTask.AddCallbackForSuccess(x =>
+        {
+            string localFilePath = x.LocalDownloadPath!;
+
+            CoreScript coreScript = GameManager.GameRegistry.Construct<CoreScript>();
+            coreScript.Name = path;
+            coreScript.Source = File.ReadAllText(localFilePath);
+            coreScript.Parent = parent;
+        });
+        assetDownloadTask.AddCallbackForFailure(x =>
+        {
+            Trace.TraceError("Couldn't load CoreScript: " + x.ContentId + ", error: " + x.Error);
+        });
+    }
+
     public Table AllocateTableInRegistry(string id, out bool newTable)
     {
         SecurityIdentity identity = GameManager.GameScheduler.GetCurrentSecurityIdentity()!;
         Debug.Assert(identity != null);
 
+        return AllocateTableInRegistryForIdentity(identity, id, out newTable);
+    }
+    public Table AllocateTableInRegistryForIdentity(SecurityIdentity identity, string id, out bool newTable)
+    {
         newTable = false;
         
         if (!Registry.ContainsKey(identity))
@@ -57,8 +89,8 @@ public class ScriptContext : Instance
 
         luaState.Globals.Frozen = false;
 
-        luaState.Globals["_G"] = DynValue.NewTable(luaState);
-        luaState.Globals["shared"] = DynValue.NewTable(luaState);
+        luaState.Globals["_G"] = AllocateTableInRegistryForIdentity(securityIdentity, "_G", out _);
+        luaState.Globals["shared"] = AllocateTableInRegistryForIdentity(securityIdentity, "shared", out _);
         luaState.Globals["getgenv"] = DynValue.Nil;
         luaState.Globals["setgenv"] = DynValue.Nil;
 
@@ -140,10 +172,26 @@ public class ScriptContext : Instance
                     if (cache.TryGetValue(ms.InstanceID, out DynValue? moduleScriptCache))
                         return moduleScriptCache;
 
-                    GameSchedulerTask? task = StartScriptWithCurrentIdentity(ms, true);
-                    GameManager.GameScheduler.CurrentSchedulerTask!.WaitingTask = task;
-                    GameManager.GameScheduler.CurrentSchedulerTask!.WaitingTaskHandler = HandleModuleScriptExecutionCompletion;
-                    task!.TasksYouShouldPutAfterMe = [GameManager.GameScheduler.CurrentSchedulerTask];
+                    if (!moduleTasks.TryGetValue(identity, out Dictionary<ulong, GameSchedulerTask>? tasks))
+                    {
+                        tasks = new Dictionary<ulong, GameSchedulerTask>();
+                        moduleTasks[identity] = tasks;
+                    }
+
+                    if (tasks.TryGetValue(ms.InstanceID, out GameSchedulerTask? currentTask))
+                    {
+                        GameManager.GameScheduler.CurrentSchedulerTask!.WaitingTask = currentTask;
+                        GameManager.GameScheduler.CurrentSchedulerTask!.WaitingTaskHandler = HandleModuleScriptExecutionCompletion;
+                    }
+                    else
+                    {
+                        GameSchedulerTask? task = StartScriptWithCurrentIdentity(ms, true);
+                        GameManager.GameScheduler.CurrentSchedulerTask!.WaitingTask = task;
+                        GameManager.GameScheduler.CurrentSchedulerTask!.WaitingTaskHandler = HandleModuleScriptExecutionCompletion;
+                        task!.TasksYouShouldPutAfterMe = [GameManager.GameScheduler.CurrentSchedulerTask];
+                        tasks[ms.InstanceID] = task;
+                    }
+                    
                     return DynValue.NewYieldReq([]);
                 }
                 else if (args[0].Type == DataType.Number)
@@ -190,11 +238,34 @@ public class ScriptContext : Instance
         BrickColorBridge.Setup(GameManager);
         InstanceBridge.Setup(GameManager);
         EnumValueBridge.Setup(GameManager);
+        CoordinateFrameBridge.Setup(GameManager);
 
         luaState.Globals.Frozen = true;
 
+        if (GameManager.UnpairedConsoleArguments.Contains("EnableLuaDebugging") && GameManager.LuaDebugServer != null)
+        {
+            GameManager.LuaDebugServer.AttachToScript(luaState, "NetBlox - Lua for " + securityIdentity.Name, FindSourceCodeFileFor);
+        }
+
         return luaState;
     }
+
+    private string FindSourceCodeFileFor(SourceCode sourceCode)
+    {
+        if (sourceCode.Name == "ServerStarterScript")
+            return Environment.CurrentDirectory + "/content/scripts/ServerStarterScript.lua";
+        else if (sourceCode.Name == "StarterScript")
+            return Environment.CurrentDirectory + "/content/scripts/StarterScript.lua";
+        else if (sourceCode.Name.StartsWith("CoreGui.RobloxGui.CoreScripts/"))
+            return Environment.CurrentDirectory + "/content/scripts/CoreScripts/" + sourceCode.Name.Substring(sourceCode.Name.IndexOf('/') + 1) + ".lua";
+        else if (sourceCode.Name.StartsWith("CoreGui.Modules."))
+            return Environment.CurrentDirectory + "/content/scripts/Modules/" + sourceCode.Name.Substring(sourceCode.Name.LastIndexOf('.') + 1) + ".lua";
+
+        Trace.TraceWarning("Lua debugging - couldn't find original source code for a script " + sourceCode.Name);
+
+        return "";
+    }
+
     public InstanceBridge.InstanceClassCache ResolveInstanceClassCacheForType(Type type)
     {
         if (InstanceClassCache.TryGetValue(type, out InstanceBridge.InstanceClassCache? cache))
@@ -326,13 +397,14 @@ public class ScriptContext : Instance
             SecurityIdentity? securityIdentity = GameManager.GameScheduler.GetCurrentSecurityIdentity();
             Debug.Assert(securityIdentity != null);
 
+            moduleTasks[securityIdentity].Remove(moduleScript.InstanceID);
             moduleCache[securityIdentity].Add(moduleScript.InstanceID, scriptSchedulerTask2.AsyncFunctionArguments);
 
             scriptSchedulerTask1.AsyncFunctionArguments = scriptSchedulerTask2.AsyncFunctionArguments;
         }
         else
         {
-            throw new Exception("While loading a ModuleScript, an error occurred");
+            Trace.TraceError("While loading a ModuleScript, an error occurred");
         }
     }
 

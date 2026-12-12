@@ -17,6 +17,7 @@ public abstract class NetworkPacketHandler
         [(int)NetworkPacketType.NPRemoteFunctionRequest] = new NPRemoteFunctionRequest(),
         [(int)NetworkPacketType.NPRemoteFunctionResponse] = new NPRemoteFunctionResponse(),
         [(int)NetworkPacketType.NPRemoteEvent] = new NPRemoteEvent(),
+        [(int)NetworkPacketType.NPClientCharacterUpdate] = new NPClientCharacterUpdate()
     };
 
     public const int PROTOCOL_VERSION = 2;

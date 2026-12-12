@@ -119,6 +119,8 @@ public static class Vector2Bridge
                 return DynValue.NewCallback(delegate (ScriptExecutionContext executionContext, CallbackArguments args)
                 {
                     DynValue dynValue = args[1];
+                    if (dynValue.Type != DataType.UserData)
+                        return DynValue.False;
                     if (dynValue.UserData.Object is not Vector2Descriptor other)
                         return DynValue.False;
                     if (other.Value == Value)
@@ -145,13 +147,17 @@ public static class Vector2Bridge
             vector2meta["__metatable"] = "Locked";
             vector2meta["new"] = DynValue.NewCallback(delegate (ScriptExecutionContext executionContext, CallbackArguments args)
             {
-                if (args.Count == 2)
+                if (args.Count == 0)
+                {
+                    return DynValue.NewUserData(PushUserData(gameManager, default));
+                }
+                else if (args.Count == 2)
                 {
                     float x = (float)args[0].CheckType("Vector2.new", DataType.Number).Number;
                     float y = (float)args[1].CheckType("Vector2.new", DataType.Number).Number;
                     return DynValue.NewUserData(PushUserData(gameManager, new Vector2(x, y)));
                 }
-                throw new ScriptRuntimeException("Vector2.new requires 2 number arguments");
+                throw new ScriptRuntimeException("Vector2.new requires 0 or 2 number arguments");
             });
             vector2module.Frozen = false;
             vector2module.MetaTable = vector2meta;
@@ -167,7 +173,15 @@ public static class Vector2Bridge
     }
     public static UserData PushUserData(GameManager gameManager, Vector2 value)
     {
+        UserData? userData = gameManager.LocalRuntimeCache.RetrieveFromCache(nameof(Vector2Bridge), value);
+        if (userData != null)
+            return userData;
+
         var obj = new Vector2Descriptor(gameManager, value);
-        return UserData.Create(obj, obj).UserData;
+        userData = UserData.Create(obj, obj).UserData;
+
+        gameManager.LocalRuntimeCache.PutToCache(nameof(Vector2Bridge), value, userData);
+
+        return userData;
     }
 }

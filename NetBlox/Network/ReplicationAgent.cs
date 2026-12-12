@@ -1,6 +1,8 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using NetBlox.Instances;
 using NetBlox.Instances.Services;
+using NetBlox.Runtime;
 using NetBlox.Runtime.Bridges;
 
 namespace NetBlox.Network;
@@ -10,7 +12,7 @@ public class ReplicationAgent
     public readonly GameManager GameManager;
     public bool InitialReplicationReceived { get; private set; }
 
-    public Queue<byte[]> PendingDeltaReplicationFrames = [];
+    public ConcurrentQueue<byte[]> PendingDeltaReplicationFrames = [];
 
     private struct DeltaReplicationInstanceCreationItem
     {
@@ -151,8 +153,6 @@ public class ReplicationAgent
                     throw new NetworkException("Cannot create an instance of type " + className + ", aborting...");    
             }
 
-            instance.Parent = GameManager.GameRegistry.GetLocalInstanceById(parentId);
-
             InstanceBridge.InstanceClassCache cache = context.ResolveInstanceClassCacheForType(instance.GetType());
 
             void ReadReplicatedProperties(InstanceBridge.InstanceClassCache levelCache)
@@ -177,6 +177,8 @@ public class ReplicationAgent
             }
 
             ReadReplicatedProperties(cache);
+
+            instance.Parent = GameManager.GameRegistry.GetLocalInstanceById(parentId);
 
             int childrenCount = br.ReadInt32();
 
@@ -216,6 +218,15 @@ public class ReplicationAgent
         item.ParentId = instance.parentid;
 
         deltaBufferNewInstances[instance.InstanceID] = item;
+
+        using RentedSpan<Instance?> rentedchildren = instance.GetChildren_Fast();
+
+        for (int i = 0; i < rentedchildren.Values.Length; i++)
+        {
+            Instance? child = rentedchildren.Values[i];
+            if (child != null)
+                DeltaAddNewInstance(child);
+        }
     }
     public void DeltaRemoveInstance(Instance instance)
     {
@@ -312,14 +323,55 @@ public class ReplicationAgent
             {
                 InstanceBridge.InstanceClassCacheProperty property = cache.TryGetProperty(pair.Key)!;
 
-                bw.Write(property.NetworkOrdinal!.Value);
-                NetworkMarshal.MarshalClrToNetwork(GameManager, bw, property.PropertyType, pair.Value);
+                if (property == null || property.Name == "Parent" || !property.NetworkOrdinal.HasValue)
+                {
+                    bw.Write(-1);
+                }
+                else
+                {
+                    bw.Write(GetTrueNetworkOrdinal(cache, property));
+                    NetworkMarshal.MarshalClrToNetwork(GameManager, bw, property.PropertyType, pair.Value);
+                }
             }
         }
 
         ForceFlushDeltaBuffer();
 
         return ms.ToArray();
+    }
+    public static int GetTrueNetworkOrdinal(InstanceBridge.InstanceClassCache cache, InstanceBridge.InstanceClassCacheProperty property)
+    {
+        int ordinalOffset = 0;
+        InstanceBridge.InstanceClassCache? currentCache = cache;
+
+        while (currentCache != null)
+        {
+            int propertyOrdinal = Array.IndexOf(currentCache.ReplicationOrderedProperties, property);
+            if (propertyOrdinal >= 0)
+                return ordinalOffset + propertyOrdinal;
+
+            ordinalOffset += currentCache.ReplicationOrderedProperties.Length;
+            currentCache = currentCache.RetrieveParentCache();
+        }
+
+        throw new InvalidOperationException($"Couldn't retrieve true network ordinal for a property");
+    }
+    public static InstanceBridge.InstanceClassCacheProperty GetPropertyByTrueNetworkOrdinal(InstanceBridge.InstanceClassCache cache, int networkOrdinal)
+    {
+        if (networkOrdinal < 0)
+            throw new ArgumentException("Wrong true network ordinal");
+
+        InstanceBridge.InstanceClassCache? currentCache = cache;
+        while (currentCache != null)
+        {
+            if (networkOrdinal < currentCache.ReplicationOrderedProperties.Length)
+                return currentCache.ReplicationOrderedProperties[networkOrdinal];
+
+            networkOrdinal -= currentCache.ReplicationOrderedProperties.Length;
+            currentCache = currentCache.RetrieveParentCache();
+        }
+
+        throw new InvalidOperationException($"Couldn't retrieve a property for the true network ordinal");
     }
     public void ForceFlushDeltaBuffer()
     {
@@ -334,110 +386,117 @@ public class ReplicationAgent
         if (GameManager.ShuttingDown)
             return SchedulerTaskResult.CompletedSuccess;
 
-        if (GameManager.NetworkMode == NetworkMode.Client)
+        try
         {
-            byte[]? frame = null;
-
-            lock (PendingDeltaReplicationFrames)
+            if (GameManager.NetworkMode == NetworkMode.Client)
             {
+                byte[]? frame = null;
+
                 if (PendingDeltaReplicationFrames.Count == 0)
-                {
-                    int networkFps = 60;
-                    if (GameManager.GameRenderer != null)
-                        networkFps = GameManager.GameRenderer.PreferredFPS;
-                    task.WaitingTimeTarget = GameManager.TimestampInTheFuture(TimeSpan.FromMilliseconds(1000f / networkFps));
                     return SchedulerTaskResult.NotCompleted;
-                }
 
-                frame = PendingDeltaReplicationFrames.Dequeue();
-            }
+                PendingDeltaReplicationFrames.TryDequeue(out frame);
 
-            ScriptContext scriptContext = GameManager.RootModel.GetService<ScriptContext>();
+                if (frame == null)
+                    return SchedulerTaskResult.NotCompleted;
 
-            using MemoryStream ms = new MemoryStream(frame);
-            using BinaryReader br = new BinaryReader(ms);
+                ScriptContext scriptContext = GameManager.RootModel.GetService<ScriptContext>();
 
-            int deltaBufferNewInstancesCount = br.ReadInt32();
+                using MemoryStream ms = new MemoryStream(frame);
+                using BinaryReader br = new BinaryReader(ms);
 
-            for (int i = 0; i < deltaBufferNewInstancesCount; i++)
-            {
-                ulong instanceId = br.ReadUInt64();
-                ulong parentId = br.ReadUInt64();
-                string className = br.ReadString();
+                int deltaBufferNewInstancesCount = br.ReadInt32();
 
-                Instance? newparent = GameManager.GameRegistry.GetLocalInstanceById(parentId);
-                Instance? instance = GameManager.GameRegistry.TryCreateNewForeignInstanceOfClass(className, instanceId);
-                instance?.Parent = newparent;
-
-                if (instance == null)
-                    continue;
-
-                InstanceBridge.InstanceClassCache? cache = scriptContext.ResolveInstanceClassCacheForType(instance.GetType());
-
-                do
+                for (int i = 0; i < deltaBufferNewInstancesCount; i++)
                 {
-                    for (int j = 0; j < cache.ReplicationOrderedProperties.Length; j++)
+                    ulong instanceId = br.ReadUInt64();
+                    ulong parentId = br.ReadUInt64();
+                    string className = br.ReadString();
+
+                    Instance? newparent = GameManager.GameRegistry.GetLocalInstanceById(parentId);
+                    Instance? instance = GameManager.GameRegistry.TryCreateNewForeignInstanceOfClass(className, instanceId);
+                    instance?.Parent = newparent;
+
+                    if (instance == null)
+                        continue;
+
+                    InstanceBridge.InstanceClassCache? cache = scriptContext.ResolveInstanceClassCacheForType(instance.GetType());
+
+                    do
                     {
-                        InstanceBridge.InstanceClassCacheProperty property = cache.ReplicationOrderedProperties[j];
-                        object? value = NetworkMarshal.MarshalNetworkToClr(GameManager, br, property.PropertyType);
+                        for (int j = 0; j < cache.ReplicationOrderedProperties.Length; j++)
+                        {
+                            InstanceBridge.InstanceClassCacheProperty property = cache.ReplicationOrderedProperties[j];
+                            object? value = NetworkMarshal.MarshalNetworkToClr(GameManager, br, property.PropertyType);
 
-                        property.Property.SetValue(instance, value);
+                            property.Property.SetValue(instance, value);
+                        }
+
+                        cache = cache.RetrieveParentCache();
                     }
-
-                    cache = cache.RetrieveParentCache();
+                    while (cache != null);
                 }
-                while (cache != null);
-            }
 
-            int deltaBufferReparentedInstancesCount = br.ReadInt32();
+                int deltaBufferReparentedInstancesCount = br.ReadInt32();
 
-            for (int i = 0; i < deltaBufferReparentedInstancesCount; i++)
-            {
-                ulong instanceId = br.ReadUInt64();
-                ulong parentId = br.ReadUInt64();
-
-                Instance? newparent = GameManager.GameRegistry.GetLocalInstanceById(parentId);
-                Instance? instance = GameManager.GameRegistry.GetLocalInstanceById(instanceId);
-                instance?.Parent = newparent;
-            }
-
-            int deltaBufferRemovedInstancesCount = br.ReadInt32();
-
-            for (int i = 0; i < deltaBufferRemovedInstancesCount; i++)
-            {
-                ulong instanceId = br.ReadUInt64();
-                Instance? instance = GameManager.GameRegistry.GetLocalInstanceById(instanceId);
-                
-                instance?.Destroy();
-            }
-
-            int deltaBufferPropertyChangesCount = br.ReadInt32();
-
-            for (int i = 0; i < deltaBufferPropertyChangesCount; i++)
-            {
-                if (!br.ReadBoolean())
-                    continue;
-
-                ulong instanceId = br.ReadUInt64();
-                Instance? instance = GameManager.GameRegistry.GetLocalInstanceById(instanceId);
-                int propertyChangeCount = br.ReadInt32();
-
-                if (instance == null)
-                    continue;
-
-                InstanceBridge.InstanceClassCache cache = scriptContext.ResolveInstanceClassCacheForType(instance!.GetType());
-
-                for (int j = 0; j < propertyChangeCount; j++)
+                for (int i = 0; i < deltaBufferReparentedInstancesCount; i++)
                 {
-                    int networkOrdinal = br.ReadInt32();
-                    InstanceBridge.InstanceClassCacheProperty property = cache.ReplicationOrderedProperties[networkOrdinal];
-                    object? newValue = NetworkMarshal.MarshalNetworkToClr(GameManager, br, property.PropertyType);
+                    ulong instanceId = br.ReadUInt64();
+                    ulong parentId = br.ReadUInt64();
 
-                    property.Property.SetValue(instance, newValue);
+                    Instance? newparent = GameManager.GameRegistry.GetLocalInstanceById(parentId);
+                    Instance? instance = GameManager.GameRegistry.GetLocalInstanceById(instanceId);
+                    instance?.Parent = newparent;
+                }
+
+                int deltaBufferRemovedInstancesCount = br.ReadInt32();
+
+                for (int i = 0; i < deltaBufferRemovedInstancesCount; i++)
+                {
+                    ulong instanceId = br.ReadUInt64();
+                    Instance? instance = GameManager.GameRegistry.GetLocalInstanceById(instanceId);
+                    
+                    instance?.Destroy();
+                }
+
+                int deltaBufferPropertyChangesCount = br.ReadInt32();
+
+                for (int i = 0; i < deltaBufferPropertyChangesCount; i++)
+                {
+                    if (!br.ReadBoolean())
+                        continue;
+
+                    ulong instanceId = br.ReadUInt64();
+                    Instance? instance = GameManager.GameRegistry.GetLocalInstanceById(instanceId);
+                    int propertyChangeCount = br.ReadInt32();
+
+                    if (instance == null)
+                        continue;
+
+                    InstanceBridge.InstanceClassCache cache = scriptContext.ResolveInstanceClassCacheForType(instance!.GetType());
+
+                    for (int j = 0; j < propertyChangeCount; j++)
+                    {
+                        int networkOrdinal = br.ReadInt32();
+                        if (networkOrdinal == -1)
+                            continue;
+                            
+                        InstanceBridge.InstanceClassCacheProperty property = GetPropertyByTrueNetworkOrdinal(cache, networkOrdinal);
+                        object? newValue = NetworkMarshal.MarshalNetworkToClr(GameManager, br, property.PropertyType);
+
+                        property.Property.SetValue(instance, newValue);
+                    }
                 }
             }
-        }
 
-        return SchedulerTaskResult.NotCompleted;
+            return SchedulerTaskResult.NotCompleted;
+        }
+        finally
+        {
+            int networkFps = 60;
+            if (GameManager.GameRenderer != null)
+                networkFps = GameManager.GameRenderer.PreferredFPS;
+            task.WaitingTimeTarget = GameManager.TimestampInTheFuture(TimeSpan.FromMilliseconds(1000f / networkFps));
+        }
     }
 }

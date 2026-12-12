@@ -88,6 +88,8 @@ public static class Color3Bridge
                 return DynValue.NewCallback(delegate (ScriptExecutionContext executionContext, CallbackArguments args)
                 {
                     DynValue dynValue = args[1];
+                    if (dynValue.Type != DataType.UserData)
+                        return DynValue.False;
                     if (dynValue.UserData.Object is not Color3Descriptor other)
                         return DynValue.False;
                     if (other.Value == Value)
@@ -114,14 +116,18 @@ public static class Color3Bridge
             Color3meta["__metatable"] = "Locked";
             Color3meta["new"] = DynValue.NewCallback(delegate (ScriptExecutionContext executionContext, CallbackArguments args)
             {
-                if (args.Count == 3)
+                if (args.Count == 0)
+                {
+                    return DynValue.NewUserData(PushUserData(gameManager, default));
+                }
+                else if (args.Count == 3)
                 {
                     byte r = (byte)(args[0].CheckType("Color3.new", DataType.Number).Number * 255);
                     byte g = (byte)(args[1].CheckType("Color3.new", DataType.Number).Number * 255);
                     byte b = (byte)(args[2].CheckType("Color3.new", DataType.Number).Number * 255);
                     return DynValue.NewUserData(PushUserData(gameManager, new Color3(r, g, b)));
                 }
-                throw new ScriptRuntimeException("Color3.new requires 3 number arguments");
+                throw new ScriptRuntimeException("Color3.new requires 0 or 3 number arguments");
             });
             Color3module.Frozen = false;
             Color3module.MetaTable = Color3meta;
@@ -137,7 +143,15 @@ public static class Color3Bridge
     }
     public static UserData PushUserData(GameManager gameManager, Color3 value)
     {
+        UserData? userData = gameManager.LocalRuntimeCache.RetrieveFromCache(nameof(Color3Bridge), value);
+        if (userData != null)
+            return userData;
+
         var obj = new Color3Descriptor(value);
-        return UserData.Create(obj, obj).UserData;
+        userData = UserData.Create(obj, obj).UserData;
+
+        gameManager.LocalRuntimeCache.PutToCache(nameof(Color3Bridge), value, userData);
+
+        return userData;
     }
 }
