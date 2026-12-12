@@ -243,6 +243,14 @@ public class WebAuthentication
 
             string pemContent = File.ReadAllText(cookieKeyPath);
 
+            if (pemContent.Contains("Please note that this private key is deliberately not private to"))
+            {
+                // heuristics
+
+                Trace.TraceWarning("Using default private key probably.");
+                WebFailure.SetupWarning_DefaultCookiePrivateKey();
+            }
+
             webAuthenticationCookieRsa = RSA.Create();
             webAuthenticationCookieRsa.ImportFromPem(pemContent.AsSpan());
         }

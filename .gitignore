@@ -5,3 +5,4 @@
 FodyWeavers.xsd
 release_*/
 node_modules/
+fulldb.db*
