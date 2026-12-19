@@ -12,6 +12,7 @@ public class WebDbUser
     public long CreatedTimestamp { get; set; } = 0;
     public long LastLoggedInTimestamp { get; set; } = 0;
     public WebDbUserStatus UserStatus { get; set; }
+    public WebDbUserAdministrativeRightsFlags AdministrativeRightsFlags { get; set; }
     public WebDbUserSecondary? UserSecondary
     {
         get => _lazyLoader.Load(this, ref _userSecondary);

@@ -1,4 +1,5 @@
 import NetBloxApiBase from '/res/js/netblox-api-base.js';
+import NetBloxPageProfile from '/res/js/netblox-page-profile.js';
 
 /*
     this is what i call a c# dev desperately trying to reason with javascript
@@ -27,3 +28,5 @@ PrintCautionAndAdvertisement();
 if (IsDebug) {
     console.log("Current username is " + NetBloxApiBase.GetCurrentUsername());
 }
+
+NetBloxPageProfile.TryHydratePageElements();

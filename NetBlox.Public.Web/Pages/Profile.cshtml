@@ -32,19 +32,47 @@
                 <div class="netblox-user-profile-header-actions-internal">
                     @if (authentication.IsGuest)
                     {
-                        <button class="netblox-button-regular-action" disabled>Befriend</button>
-                        <button class="netblox-button-regular-action" disabled>Follow</button>
+                        @if (!WebDatabase.SafeDetermineIfUsersAreFriends(authentication.UserId, webDbUser.Id))
+                        {
+                            <button class="netblox-button-regular-action" id="netblox-button-befriend" disabled>Befriend</button>
+                        }
+                        else
+                        {
+                            <button class="netblox-button-regular-action" id="netblox-button-unfriend" disabled>Unfriend</button>
+                        }
+                        @if (!WebDatabase.SafeDetermineIfUserIsFollowingUser(authentication.UserId, webDbUser.Id))
+                        {
+                            <button class="netblox-button-regular-action" id="netblox-button-follow" disabled>Follow</button>
+                        }
+                        else
+                        {
+                            <button class="netblox-button-regular-action" id="netblox-button-unfollow" disabled>Unfollow</button>
+                        }
                     }
                     else
                     {
                         if (authentication.UserId == webDbUser.Id)
                         {
-                            <button class="netblox-button-regular-action">Edit profile...</button>
+                            <button class="netblox-button-regular-action" id="netblox-button-editprofile">Edit profile...</button>
                         }
                         else
                         {
-                            <button class="netblox-button-regular-action">Befriend</button>
-                            <button class="netblox-button-regular-action">Follow</button>
+                            @if (!WebDatabase.SafeDetermineIfUsersAreFriends(authentication.UserId, webDbUser.Id))
+                            {
+                                <button class="netblox-button-regular-action" id="netblox-button-befriend">Befriend</button>
+                            }
+                            else
+                            {
+                                <button class="netblox-button-regular-action" id="netblox-button-unfriend">Unfriend</button>
+                            }
+                            @if (!WebDatabase.SafeDetermineIfUserIsFollowingUser(authentication.UserId, webDbUser.Id))
+                            {
+                                <button class="netblox-button-regular-action" id="netblox-button-follow">Follow</button>
+                            }
+                            else
+                            {
+                                <button class="netblox-button-regular-action" id="netblox-button-unfollow">Unfollow</button>
+                            }
                         }
                     }
                 </div>

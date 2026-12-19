@@ -334,6 +334,34 @@ public partial class WebDatabase
         }
     }
 
+    public bool SafeDetermineIfUsersAreFriends(long userA, long userB)
+    {
+        try
+        {
+            return UserRelationships.Any(
+                x => ((x.Id == userA && x.OtherId == userB) || (x.Id == userB && x.OtherId == userA)) &&
+                x.RelationshipType == UserRelationshipType.Friend);
+        }
+        catch (Exception ex)
+        {
+            Trace.TraceError("Error while trying to safely determine if people are friends: " + ex.GetType() + ", msg: " + ex.Message);
+            return false;
+        }
+    }
+    public bool SafeDetermineIfUserIsFollowingUser(long follower, long followee)
+    {
+        try
+        {
+            return UserRelationships.Any(
+                x => x.Id == follower && x.OtherId == followee && x.RelationshipType == UserRelationshipType.Follower);
+        }
+        catch (Exception ex)
+        {
+            Trace.TraceError("Error while trying to safely determine if people are friends: " + ex.GetType() + ", msg: " + ex.Message);
+            return false;
+        }
+    }
+
     public string SafeGetUserBiography(WebDbUser user)
     {
         try

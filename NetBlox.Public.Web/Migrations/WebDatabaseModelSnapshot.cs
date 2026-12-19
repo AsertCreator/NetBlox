@@ -62,6 +62,9 @@ namespace NetBlox.Public.Web.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
 
+                    b.Property<int>("AdministrativeRightsFlags")
+                        .HasColumnType("INTEGER");
+
                     b.Property<long>("CreatedTimestamp")
                         .HasColumnType("INTEGER");
 
