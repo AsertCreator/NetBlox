@@ -53,8 +53,8 @@ void main()
         faceSize = instanceSize.xz;
     }
     else {
-        fragSurfaceType = vertexNormal.z > 0.0 ? surfaceFront : surfaceBack;
-        fragDecalType = vertexNormal.z > 0.0 ? 5 : 6;
+        fragSurfaceType = vertexNormal.z > 0.0 ? surfaceBack : surfaceFront;
+        fragDecalType = vertexNormal.z > 0.0 ? 6 : 5;
     }
 
     if (useSurfaces == 0) {
