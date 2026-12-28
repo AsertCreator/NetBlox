@@ -37,7 +37,7 @@ The core and foundation of NetBlox is entirely human-written (original author [A
 | Physics                         | No           | No        |                                              |
 | Physics (spatial grid)          | No           | No        |                                              |
 | Physics (state synchronization) | No           | No        |                                              |
-| Workspace joint maker           | Yes          | No        | AI was used to figure out all possible "surfaces of different types touching" situations |
+| Workspace joint maker           | No           | No        |                                              |
 | Resources themselves            | No           | No        |                                              |
 | This Markdown file              | No           | No        | Of course not. I wouldn't write an AI usage disclosure with AI, am I dumb? |
 
