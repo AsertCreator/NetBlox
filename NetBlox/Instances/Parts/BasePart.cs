@@ -11,8 +11,6 @@ using Raylib_cs;
 
 namespace NetBlox.Instances.Parts;
 
-public record struct SurfaceInfo(SurfaceType Type, Vector3 Center, Vector3 Normal, Vector3 TangentU, Vector3 TangentV, float HalfU, float HalfV);
-
 public class BasePart : PVInstance
 {
     public override string ClassName => nameof(BasePart);
@@ -305,11 +303,14 @@ public class BasePart : PVInstance
                 {
                     JointInstance? joint;
 
-                    if (TryForConnection(firstPart, secondPart, SurfaceType.Studs, SurfaceType.Inlet))
+                    if (TryForConnection2(firstPart, secondPart, SurfaceType.Studs, SurfaceType.Inlet) ||
+                        TryForConnection2(firstPart, secondPart, SurfaceType.Inlet, SurfaceType.Studs))
                         joint = GameManager.GameRegistry.Construct<Snap>();
-                    else if (TryForConnectionOneSurface(firstPart, secondPart, SurfaceType.Glue))
+                    else if (TryForConnection2(firstPart, secondPart, SurfaceType.Glue, (SurfaceType)(-1)) ||
+                             TryForConnection2(secondPart, firstPart, SurfaceType.Glue, (SurfaceType)(-1)))
                         joint = GameManager.GameRegistry.Construct<Glue>();
-                    else if (TryForConnectionOneSurface(firstPart, secondPart, SurfaceType.Weld))
+                    else if (TryForConnection2(firstPart, secondPart, SurfaceType.Weld, (SurfaceType)(-1)) ||
+                             TryForConnection2(secondPart, firstPart, SurfaceType.Weld, (SurfaceType)(-1)))
                         joint = GameManager.GameRegistry.Construct<Weld>();
                     else
                         continue;
@@ -325,117 +326,189 @@ public class BasePart : PVInstance
         }
     }
 
-    //  i took it from the webs still slow as
-
+    // this time i wrote it all myself trying to desloppify the engine
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
-    private static bool TryForConnection(Part firstPart, Part secondPart, SurfaceType surfaceTypeFirst, SurfaceType surfaceTypeSecond)
+    private static bool TryForConnection2(Part a, Part b, SurfaceType st1, SurfaceType st2)
     {
-        for (int i = 0; i < firstPart.GameManager.PhysicsSolver!.JointSurfaceAxes.Length; i++)
-        {
-            SurfaceInfo surface = GetJointSurface(firstPart, i);
+        a.CalculateBoundingBox(out Vector3 aMin, out Vector3 aMax);
+        b.CalculateBoundingBox(out Vector3 bMin, out Vector3 bMax);
 
-            for (int j = 0; j < firstPart.GameManager.PhysicsSolver!.JointSurfaceAxes.Length; j++)
-            {
-                SurfaceInfo secondSurface = GetJointSurface(secondPart, j);
-                bool surfacesMatch = (surface.Type == surfaceTypeFirst && secondSurface.Type == surfaceTypeSecond) || (surface.Type == surfaceTypeSecond && secondSurface.Type == surfaceTypeFirst);
+        const float bbErrorValue = 0.25f;
+        const float centerErrorValue = 0.07f;
+        const float cosineErrorValue = 0.0007f;
 
-                if (!surfacesMatch || !AreJointSurfacesTouching(surface, secondSurface, firstPart.GameManager.PhysicsSolver!.JointSurfaceTolerance))
-                    continue;
+        Vector3 error = new Vector3(bbErrorValue, bbErrorValue, bbErrorValue);
 
-                return true;
-            }
-        }
+        aMin -= error;
+        bMin -= error;
+        aMax += error;
+        bMax += error;
 
-        return false;
-    }
-    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
-    private static bool TryForConnectionOneSurface(Part firstPart, Part secondPart, SurfaceType surfaceTypeFirst)
-    {
-        for (int i = 0; i < firstPart.GameManager.PhysicsSolver!.JointSurfaceAxes.Length; i++)
-        {
-            SurfaceInfo surface = GetJointSurface(firstPart, i);
+        BoundingBox aBox = new BoundingBox(aMin, aMax);
+        BoundingBox bBox = new BoundingBox(bMin, bMax);
 
-            for (int j = 0; j < firstPart.GameManager.PhysicsSolver!.JointSurfaceAxes.Length; j++)
-            {
-                SurfaceInfo secondSurface = GetJointSurface(secondPart, j);
-                bool surfacesMatch = (surface.Type == surfaceTypeFirst) || (secondSurface.Type == surfaceTypeFirst);
-
-                if (!surfacesMatch || !AreJointSurfacesTouching(surface, secondSurface, firstPart.GameManager.PhysicsSolver!.JointSurfaceTolerance))
-                    continue;
-
-                return true;
-            }
-        }
-
-        return false;
-    }
-    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
-    private static SurfaceInfo GetJointSurface(Part part, int faceIndex)
-    {
-        (int normalAxis, float normalSign, int tangentUAxis, int tangentVAxis) = part.GameManager.PhysicsSolver!.JointSurfaceAxes[faceIndex];
-        Vector3 normal = Vector3.Transform(GetAxis(normalAxis) * normalSign, part.QuaternionRotation);
-        Vector3 tangentU = Vector3.Transform(GetAxis(tangentUAxis), part.QuaternionRotation);
-        Vector3 tangentV = Vector3.Transform(GetAxis(tangentVAxis), part.QuaternionRotation);
-        Vector3 size = part.Size;
-
-        SurfaceType surfaceType = faceIndex switch
-        {
-            0 => part.TopSurface, 1 => part.BottomSurface,
-            2 => part.LeftSurface, 3 => part.RightSurface,
-            4 => part.FrontSurface, 5 => part.BackSurface,
-            _ => throw new ArgumentOutOfRangeException(nameof(faceIndex))
-        };
-
-        return new SurfaceInfo(surfaceType,
-            part.Position + normal * (GetAxisComponent(size, normalAxis) / 2),
-            normal, tangentU, tangentV,
-            GetAxisComponent(size, tangentUAxis) / 2,
-            GetAxisComponent(size, tangentVAxis) / 2);
-    }
-
-    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
-    private static bool AreJointSurfacesTouching(SurfaceInfo surface, SurfaceInfo secondSurface, float tolerance)
-    {
-        if (Vector3.Dot(surface.Normal, secondSurface.Normal) > -0.9999f)
-            return false;
-
-        Vector3 centerDelta = secondSurface.Center - surface.Center;
-        if (MathF.Abs(Vector3.Dot(centerDelta, surface.Normal)) > tolerance)
+        if (!Raylib.CheckCollisionBoxes(aBox, bBox))
             return false;
         
-        return OverlapsAlongAxis(tolerance, centerDelta, surface.TangentU, surface.TangentU, surface.TangentV, surface.HalfU, surface.HalfV,
-                   secondSurface.TangentU, secondSurface.TangentV, secondSurface.HalfU, secondSurface.HalfV) &&
-               OverlapsAlongAxis(tolerance, centerDelta, surface.TangentV, surface.TangentU, surface.TangentV, surface.HalfU, surface.HalfV,
-                   secondSurface.TangentU, secondSurface.TangentV, secondSurface.HalfU, secondSurface.HalfV) &&
-               OverlapsAlongAxis(tolerance, centerDelta, secondSurface.TangentU, surface.TangentU, surface.TangentV, surface.HalfU, surface.HalfV,
-                   secondSurface.TangentU, secondSurface.TangentV, secondSurface.HalfU, secondSurface.HalfV) &&
-               OverlapsAlongAxis(tolerance, centerDelta, secondSurface.TangentV, surface.TangentU, surface.TangentV, surface.HalfU, surface.HalfV,
-                   secondSurface.TangentU, secondSurface.TangentV, secondSurface.HalfU, secondSurface.HalfV);
-    }
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static bool OverlapsAlongAxis(float tolerance, Vector3 centerDelta, Vector3 axis,
-        Vector3 firstTangentU, Vector3 firstTangentV, float firstHalfU, float firstHalfV,
-        Vector3 secondTangentU, Vector3 secondTangentV, float secondHalfU, float secondHalfV)
-    {
-        float distance = MathF.Abs(Vector3.Dot(centerDelta, axis));
-        float firstRadius = firstHalfU * MathF.Abs(Vector3.Dot(firstTangentU, axis)) + firstHalfV * MathF.Abs(Vector3.Dot(firstTangentV, axis));
-        float secondRadius = secondHalfU * MathF.Abs(Vector3.Dot(secondTangentU, axis)) + secondHalfV * MathF.Abs(Vector3.Dot(secondTangentV, axis));
+        for (int i = 0; i < 6; i++)
+        {
+            Vector3 surfaceANormal;
+            BoundingBox surfaceABox;
+            SurfaceType surfaceAType;
 
-        return distance <= firstRadius + secondRadius + tolerance || distance <= firstRadius + secondRadius - tolerance;
-    }
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static Vector3 GetAxis(int axis) => axis switch
-    {
-        0 => Vector3.UnitX, 1 => Vector3.UnitY, 2 => Vector3.UnitZ,
-        _ => throw new ArgumentOutOfRangeException(nameof(axis))
-    };
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static float GetAxisComponent(Vector3 vector, int axis) => axis switch
-    {
-        0 => vector.X, 1 => vector.Y, 2 => vector.Z,
-        _ => throw new ArgumentOutOfRangeException(nameof(axis))
-    };
+            CalculateOneSurface(a, i, out surfaceANormal, out surfaceABox, out surfaceAType);
 
+            if (st1 != surfaceAType)
+                continue;
+
+            surfaceABox.Min -= new Vector3(centerErrorValue, centerErrorValue, centerErrorValue);
+            surfaceABox.Max += new Vector3(centerErrorValue, centerErrorValue, centerErrorValue);
+
+            for (int j = 0; j < 6; j++)
+            {
+                Vector3 surfaceBNormal;
+                BoundingBox surfaceBBox;
+                SurfaceType surfaceBType;
+
+                CalculateOneSurface(b, j, out surfaceBNormal, out surfaceBBox, out surfaceBType);
+
+                surfaceBBox.Min -= new Vector3(centerErrorValue, centerErrorValue, centerErrorValue);
+                surfaceBBox.Max += new Vector3(centerErrorValue, centerErrorValue, centerErrorValue);
+
+                // i need to make more comments
+                // this is checking is surfaces are parallel or almost parallel then
+                // this is checking if bounding boxes of surfaces touch or not then
+                // this is checking if the surfaces are correct
+                // if so then we say that the connection of two surfaces exist between parts
+
+                // this is worse than the previous implementation tbf
+                // but :shrug:
+
+                if (Vector3.Dot(-surfaceANormal, surfaceBNormal) >= 1 - cosineErrorValue &&
+                    Raylib.CheckCollisionBoxes(surfaceABox, surfaceBBox) &&
+                    (st2 != (SurfaceType)(-1) ? surfaceBType == st2 : true))
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+    private static void CalculateOneSurface(Part a, int i, out Vector3 normal, out BoundingBox bbox, out SurfaceType type)
+    {
+        Vector3 hollowed = a.Size / 2;
+        Vector3 halfsize = a.Size / 2;
+
+        if (i == 0) // +X, right
+        {
+            hollowed.X = +hollowed.X;
+            hollowed.Y = 0;
+            hollowed.Z = 0;
+
+            // essentially we calculate the bounding box of a surface
+
+            Vector3 bbox_v1 = a.Position + Vector3.Transform(new(halfsize.X, -halfsize.Y, -halfsize.Z), a.QuaternionRotation);
+            Vector3 bbox_v2 = a.Position + Vector3.Transform(new(halfsize.X, -halfsize.Y, +halfsize.Z), a.QuaternionRotation);
+            Vector3 bbox_v3 = a.Position + Vector3.Transform(new(halfsize.X, +halfsize.Y, -halfsize.Z), a.QuaternionRotation);
+            Vector3 bbox_v4 = a.Position + Vector3.Transform(new(halfsize.X, +halfsize.Y, +halfsize.Z), a.QuaternionRotation);
+
+            bbox = GetBoundingBox(bbox_v1, bbox_v2, bbox_v3, bbox_v4);
+            normal = Vector3.Normalize(Vector3.Transform(hollowed, a.QuaternionRotation));
+            type = a.RightSurface;
+        }
+        else if (i == 1) // -X, left
+        {
+            hollowed.X = -hollowed.X;
+            hollowed.Y = 0;
+            hollowed.Z = 0;
+
+            Vector3 bbox_v1 = a.Position + Vector3.Transform(new(-halfsize.X, -halfsize.Y, -halfsize.Z), a.QuaternionRotation);
+            Vector3 bbox_v2 = a.Position + Vector3.Transform(new(-halfsize.X, -halfsize.Y, +halfsize.Z), a.QuaternionRotation);
+            Vector3 bbox_v3 = a.Position + Vector3.Transform(new(-halfsize.X, +halfsize.Y, -halfsize.Z), a.QuaternionRotation);
+            Vector3 bbox_v4 = a.Position + Vector3.Transform(new(-halfsize.X, +halfsize.Y, +halfsize.Z), a.QuaternionRotation);
+
+            bbox = GetBoundingBox(bbox_v1, bbox_v2, bbox_v3, bbox_v4);
+            normal = Vector3.Normalize(Vector3.Transform(hollowed, a.QuaternionRotation));
+            type = a.LeftSurface;
+        }
+        else if (i == 2) // +Y, top
+        {
+            hollowed.X = 0;
+            hollowed.Y = +hollowed.Y;
+            hollowed.Z = 0;
+
+            Vector3 bbox_v1 = a.Position + Vector3.Transform(new(-halfsize.X, halfsize.Y, -halfsize.Z), a.QuaternionRotation);
+            Vector3 bbox_v2 = a.Position + Vector3.Transform(new(-halfsize.X, halfsize.Y, +halfsize.Z), a.QuaternionRotation);
+            Vector3 bbox_v3 = a.Position + Vector3.Transform(new(+halfsize.X, halfsize.Y, -halfsize.Z), a.QuaternionRotation);
+            Vector3 bbox_v4 = a.Position + Vector3.Transform(new(+halfsize.X, halfsize.Y, +halfsize.Z), a.QuaternionRotation);
+            
+            bbox = GetBoundingBox(bbox_v1, bbox_v2, bbox_v3, bbox_v4);
+            normal = Vector3.Normalize(Vector3.Transform(hollowed, a.QuaternionRotation));
+            type = a.TopSurface;
+        }
+        else if (i == 3) // -Y, bottom
+        {
+            hollowed.X = 0;
+            hollowed.Y = -hollowed.Y;
+            hollowed.Z = 0;
+
+            Vector3 bbox_v1 = a.Position + Vector3.Transform(new(-halfsize.X, -halfsize.Y, -halfsize.Z), a.QuaternionRotation);
+            Vector3 bbox_v2 = a.Position + Vector3.Transform(new(-halfsize.X, -halfsize.Y, +halfsize.Z), a.QuaternionRotation);
+            Vector3 bbox_v3 = a.Position + Vector3.Transform(new(+halfsize.X, -halfsize.Y, -halfsize.Z), a.QuaternionRotation);
+            Vector3 bbox_v4 = a.Position + Vector3.Transform(new(+halfsize.X, -halfsize.Y, +halfsize.Z), a.QuaternionRotation);
+            
+            bbox = GetBoundingBox(bbox_v1, bbox_v2, bbox_v3, bbox_v4);
+            normal = Vector3.Normalize(Vector3.Transform(hollowed, a.QuaternionRotation));
+            type = a.BottomSurface;
+        }
+        else if (i == 4) // +Z, back
+        {
+            hollowed.X = 0;
+            hollowed.Y = 0;
+            hollowed.Z = +hollowed.Z;
+
+            Vector3 bbox_v1 = a.Position + Vector3.Transform(new(-halfsize.X, -halfsize.Y, +halfsize.Z), a.QuaternionRotation);
+            Vector3 bbox_v2 = a.Position + Vector3.Transform(new(-halfsize.X, +halfsize.Y, +halfsize.Z), a.QuaternionRotation);
+            Vector3 bbox_v3 = a.Position + Vector3.Transform(new(+halfsize.X, -halfsize.Y, +halfsize.Z), a.QuaternionRotation);
+            Vector3 bbox_v4 = a.Position + Vector3.Transform(new(+halfsize.X, +halfsize.Y, +halfsize.Z), a.QuaternionRotation);
+            
+            bbox = GetBoundingBox(bbox_v1, bbox_v2, bbox_v3, bbox_v4);
+            normal = Vector3.Normalize(Vector3.Transform(hollowed, a.QuaternionRotation));
+            type = a.BackSurface;
+        }
+        else if (i == 5) // -Z, front
+        {
+            hollowed.X = 0;
+            hollowed.Y = 0;
+            hollowed.Z = -hollowed.Z;
+
+            Vector3 bbox_v1 = a.Position + Vector3.Transform(new(-halfsize.X, -halfsize.Y, -halfsize.Z), a.QuaternionRotation);
+            Vector3 bbox_v2 = a.Position + Vector3.Transform(new(-halfsize.X, +halfsize.Y, -halfsize.Z), a.QuaternionRotation);
+            Vector3 bbox_v3 = a.Position + Vector3.Transform(new(+halfsize.X, -halfsize.Y, -halfsize.Z), a.QuaternionRotation);
+            Vector3 bbox_v4 = a.Position + Vector3.Transform(new(+halfsize.X, +halfsize.Y, -halfsize.Z), a.QuaternionRotation);
+            
+            bbox = GetBoundingBox(bbox_v1, bbox_v2, bbox_v3, bbox_v4);
+            normal = Vector3.Normalize(Vector3.Transform(hollowed, a.QuaternionRotation));
+            type = a.FrontSurface;
+        }
+        else
+        {
+            bbox = default;
+            normal = default;
+            type = (SurfaceType)(-2);
+        }
+    }
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+    public static BoundingBox GetBoundingBox(Vector3 v1, Vector3 v2, Vector3 v3, Vector3 v4)
+    {
+        Vector3 min = Vector3.Min(Vector3.Min(v1, v2), Vector3.Min(v3, v4));
+        Vector3 max = Vector3.Max(Vector3.Max(v1, v2), Vector3.Max(v3, v4));
+
+        return new BoundingBox(min, max);
+    }
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public virtual void CalculateBoundingBox(out Vector3 min, out Vector3 max)
     {
