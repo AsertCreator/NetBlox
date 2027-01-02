@@ -73,11 +73,11 @@ root.
 - RobloxHeadqurters.rbxl. 2006-2007. @Shedletsky on Roblox.
 
 ### Software dependencies
-- NetBlox. Copyright (c) 2024-2026, The NetBlox Project's contributors. 
-- Raylib<sup>*</sup>. Copyright (c) 2013-2026, Ramon Santamaria (check [license](https://github.com/raysan5/raylib/blob/master/LICENSE))
+- NetBlox. Copyright (c) 2024-2027, The NetBlox Project's contributors. 
+- Raylib<sup>*</sup>. Copyright (c) 2013-2027, Ramon Santamaria (check [license](https://github.com/raysan5/raylib/blob/master/LICENSE))
 - Raylib-cs. Copyright (c) 2018-2026, ChrisDill (check [license](https://github.com/ChrisDill/Raylib-cs/blob/master/LICENSE))
 - MoonSharp. Copyright (c) 2014-2016, Marco Mastropaolo (check [license](https://github.com/moonsharp-devs/moonsharp/blob/master/LICENSE))
-- JitterPhysics2. Copyright (c) 2023-2026, Thorben Linneweber and contributors (check [license](https://github.com/notgiven688/jitterphysics2/blob/master/LICENSE))
+- JitterPhysics2. Copyright (c) 2023-2027, Thorben Linneweber and contributors (check [license](https://github.com/notgiven688/jitterphysics2/blob/master/LICENSE))
 - LRU Cache. Copyright (c) 2023, Atul Mishra (https://medium.com/@atulmishra.bhumca09/basic-lru-cache-implementation-in-c-17d4a5f0d4ba)
 - ZstdNet. Copyright (c) 2016-2026, SKB Kontur (check [license](https://github.com/skbkontur/ZstdNet/blob/master/LICENSE))
 - zstd<sup>*</sup>. Copyright (c) 2016-2026, Meta Platforms (check [license](https://github.com/meta/zstd/blob/dev/LICENSE))
