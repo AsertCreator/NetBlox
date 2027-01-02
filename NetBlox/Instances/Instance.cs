@@ -342,20 +342,20 @@ public class Instance : INotifyPropertyChanged
             if (this == Root)
                 return null;
                 
-            Instance? newInstance = GameManager.GameRegistry.TryCreateNewDomesticInstanceOfClass(ClassName);
+            Instance? newInstance = GameManager.GameRegistry.TryCreateNewDomesticInstanceOfClass(instance.ClassName);
             if (newInstance == null)
                 return null;
             
             oldAndNewMap[instance.InstanceID] = newInstance.InstanceID;
             
-            InstanceBridge.InstanceClassCache icc = Root.GetService<ScriptContext>().ResolveInstanceClassCacheForType(GetType());
-            foreach (InstanceBridge.InstanceClassCacheProperty property in icc.Properties.Values)
+            InstanceBridge.InstanceClassCache icc = Root.GetService<ScriptContext>().ResolveInstanceClassCacheForType(instance.GetType());
+            foreach (InstanceBridge.InstanceClassCacheProperty property in icc.GetStudioProperties())
             {
                 if (property.Name == "Parent")
                     continue;
                 if (property.IsReadOnly)
                     continue;
-                object? value = property.Property.GetValue(this);
+                object? value = property.Property.GetValue(instance);
                 if (property.PropertyType == typeof(ulong))
                 {
                     ulong castValue = (ulong)value!;
