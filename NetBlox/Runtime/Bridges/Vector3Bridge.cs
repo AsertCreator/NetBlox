@@ -12,6 +12,7 @@ public static class Vector3Bridge
         public string Name => nameof(Vector3);
         public Type Type => typeof(Vector3);
         public Vector3 Value;
+        public UserData? UserData;
         public GameManager GameManager;
 
         public Vector3Descriptor(GameManager gm, Vector3 value)
@@ -47,20 +48,32 @@ public static class Vector3Bridge
                 switch (index.String)
                 {
                     case "X":
+                    {
                         if (value.Type != DataType.Number)
                             throw new ScriptRuntimeException("X is supposed to be number");
+                        object oldValue = Value;
                         Value.X = (float)value.Number;
+                        GameManager.LocalRuntimeCache.Update(nameof(Vector3Bridge), UserData!, Value, oldValue);
                         return true;
+                    }
                     case "Y":
+                    {
                         if (value.Type != DataType.Number)
                             throw new ScriptRuntimeException("Y is supposed to be number");
+                        object oldValue = Value;
                         Value.Y = (float)value.Number;
+                        GameManager.LocalRuntimeCache.Update(nameof(Vector3Bridge), UserData!, Value, oldValue);
                         return true;
+                    }
                     case "Z":
+                    {
                         if (value.Type != DataType.Number)
                             throw new ScriptRuntimeException("Z is supposed to be number");
+                        object oldValue = Value;
                         Value.Z = (float)value.Number;
+                        GameManager.LocalRuntimeCache.Update(nameof(Vector3Bridge), UserData!, Value, oldValue);
                         return true;
+                    }
                     case "Magnitude":
                         throw new ScriptRuntimeException("Magnitude is read-only");
                 }
@@ -187,6 +200,7 @@ public static class Vector3Bridge
 
         var obj = new Vector3Descriptor(gameManager, value);
         userData = UserData.Create(obj, obj).UserData;
+        obj.UserData = userData;
 
         gameManager.LocalRuntimeCache.PutToCache(nameof(Vector3Bridge), value, userData);
 

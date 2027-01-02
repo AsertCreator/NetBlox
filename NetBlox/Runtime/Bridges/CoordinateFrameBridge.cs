@@ -14,6 +14,7 @@ public static class CoordinateFrameBridge
         public string Name => nameof(CoordinateFrame);
         public Type Type => typeof(CoordinateFrame);
         public CoordinateFrame Value;
+        public UserData? UserData;
         public GameManager GameManager;
 
         public CoordinateFrameDescriptor(GameManager gm, CoordinateFrame value)
@@ -105,20 +106,32 @@ public static class CoordinateFrameBridge
                 switch (index.String)
                 {
                     case "X":
+                    {
                         if (value.Type != DataType.Number)
                             throw new ScriptRuntimeException("X is supposed to be number");
+                        object oldValue = Value;
                         Value.Position.X = (float)value.Number;
+                        GameManager.LocalRuntimeCache.Update(nameof(Vector3Bridge), UserData!, Value, oldValue);
                         return true;
+                    }
                     case "Y":
+                    {
                         if (value.Type != DataType.Number)
                             throw new ScriptRuntimeException("Y is supposed to be number");
+                        object oldValue = Value;
                         Value.Position.Y = (float)value.Number;
+                        GameManager.LocalRuntimeCache.Update(nameof(Vector3Bridge), UserData!, Value, oldValue);
                         return true;
+                    }
                     case "Z":
+                    {
                         if (value.Type != DataType.Number)
                             throw new ScriptRuntimeException("Z is supposed to be number");
+                        object oldValue = Value;
                         Value.Position.Z = (float)value.Number;
+                        GameManager.LocalRuntimeCache.Update(nameof(Vector3Bridge), UserData!, Value, oldValue);
                         return true;
+                    }
                 }
             }
 
@@ -342,6 +355,7 @@ public static class CoordinateFrameBridge
 
         var obj = new CoordinateFrameDescriptor(gameManager, value);
         userData = UserData.Create(obj, obj).UserData;
+        obj.UserData = userData;
 
         gameManager.LocalRuntimeCache.PutToCache(nameof(CoordinateFrameBridge), value, userData);
 

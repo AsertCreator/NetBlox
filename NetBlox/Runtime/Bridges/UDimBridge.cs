@@ -13,6 +13,7 @@ public static class UDimBridge
         public string Name => nameof(UDim);
         public Type Type => typeof(UDim);
         public UDim Value;
+        public UserData? UserData;
         public GameManager GameManager;
 
         public UDimDescriptor(GameManager gm, UDim value)
@@ -44,15 +45,23 @@ public static class UDimBridge
                 switch (index.String)
                 {
                     case "Scale":
+                    {
                         if (value.Type != DataType.Number)
                             throw new ScriptRuntimeException("Scale is supposed to be number");
+                        object oldValue = Value;
                         Value.Scale = (float)value.Number;
+                        GameManager.LocalRuntimeCache.Update(nameof(Vector3Bridge), UserData!, Value, oldValue);
                         return true;
+                    }
                     case "Offset":
+                    {
                         if (value.Type != DataType.Number)
                             throw new ScriptRuntimeException("Offset is supposed to be number");
+                        object oldValue = Value;
                         Value.Offset = (float)value.Number;
+                        GameManager.LocalRuntimeCache.Update(nameof(Vector3Bridge), UserData!, Value, oldValue);
                         return true;
+                    }
                 }
             }
 
@@ -156,6 +165,7 @@ public static class UDimBridge
 
         var obj = new UDimDescriptor(gameManager, value);
         userData = UserData.Create(obj, obj).UserData;
+        obj.UserData = userData;
 
         gameManager.LocalRuntimeCache.PutToCache(nameof(UDimBridge), value, userData);
 

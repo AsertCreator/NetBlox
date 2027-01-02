@@ -12,6 +12,7 @@ public static class UDim2Bridge
         public string Name => nameof(UDim2);
         public Type Type => typeof(UDim2);
         public UDim2 Value;
+        public UserData? UserData;
         public GameManager GameManager;
 
         public UDim2Descriptor(GameManager gm, UDim2 value)
@@ -46,18 +47,26 @@ public static class UDim2Bridge
                 {
                     case "X":
                     case "Width":
+                    {
                         if (value.Type != DataType.UserData || 
                             value.UserData.Descriptor is not UDimBridge.UDimDescriptor udimx)
                             throw new ScriptRuntimeException("X is supposed to be UDim");
+                        object oldValue = Value;
                         Value.X = udimx.Value;
+                        GameManager.LocalRuntimeCache.Update(nameof(Vector3Bridge), UserData!, Value, oldValue);
                         return true;
+                    }
                     case "Y":
                     case "Height":
+                    {
                         if (value.Type != DataType.UserData || 
                             value.UserData.Descriptor is not UDimBridge.UDimDescriptor udimy)
                             throw new ScriptRuntimeException("Y is supposed to be UDim");
+                        object oldValue = Value;
                         Value.Y = udimy.Value;
+                        GameManager.LocalRuntimeCache.Update(nameof(Vector3Bridge), UserData!, Value, oldValue);
                         return true;
+                    }
                 }
             }
 
@@ -171,6 +180,7 @@ public static class UDim2Bridge
 
         var obj = new UDim2Descriptor(gameManager, value);
         userData = UserData.Create(obj, obj).UserData;
+        obj.UserData = userData;
 
         gameManager.LocalRuntimeCache.PutToCache(nameof(UDim2Bridge), value, userData);
 

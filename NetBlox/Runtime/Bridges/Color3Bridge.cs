@@ -11,10 +11,13 @@ public static class Color3Bridge
     {
         public string Name => nameof(Color3);
         public Type Type => typeof(Color3);
+        public GameManager GameManager;
+        public UserData? UserData;
         public Color3 Value;
 
-        public Color3Descriptor(Color3 value)
+        public Color3Descriptor(GameManager gameManager, Color3 value)
         {
+            GameManager = gameManager;
             Value = value;
         }
 
@@ -43,20 +46,32 @@ public static class Color3Bridge
                 switch (index.String)
                 {
                     case "R":
+                    {
                         if (value.Type != DataType.Number)
                             throw new ScriptRuntimeException("R is supposed to be number");
+                        object oldValue = Value;
                         Value.R = (byte)(value.Number * 255);
+                        GameManager.LocalRuntimeCache.Update(nameof(Vector3Bridge), UserData!, Value, oldValue);
                         return true;
+                    }
                     case "G":
+                    {
                         if (value.Type != DataType.Number)
                             throw new ScriptRuntimeException("G is supposed to be number");
+                        object oldValue = Value;
                         Value.G = (byte)(value.Number * 255);
+                        GameManager.LocalRuntimeCache.Update(nameof(Vector3Bridge), UserData!, Value, oldValue);
                         return true;
+                    }
                     case "B":
+                    {
                         if (value.Type != DataType.Number)
                             throw new ScriptRuntimeException("B is supposed to be number");
+                        object oldValue = Value;
                         Value.B = (byte)(value.Number * 255);
+                        GameManager.LocalRuntimeCache.Update(nameof(Vector3Bridge), UserData!, Value, oldValue);
                         return true;
+                    }
                 }
             }
 
@@ -147,8 +162,9 @@ public static class Color3Bridge
         if (userData != null)
             return userData;
 
-        var obj = new Color3Descriptor(value);
+        var obj = new Color3Descriptor(gameManager, value);
         userData = UserData.Create(obj, obj).UserData;
+        obj.UserData = userData;
 
         gameManager.LocalRuntimeCache.PutToCache(nameof(Color3Bridge), value, userData);
 

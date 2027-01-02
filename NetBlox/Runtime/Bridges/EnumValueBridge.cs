@@ -112,6 +112,7 @@ public static class EnumValueBridge
             AddEnum<TextYAlignment>();
             AddEnum<NormalId>();
             AddEnum<Axis>();
+            AddEnum<BinType>();
             AddEnum<KeyCode>();
             AddEnum<UserInputState>();
             AddEnum<UserInputType>();

@@ -1,3 +1,4 @@
+using System.Numerics;
 using MoonSharp.Interpreter;
 using NetBlox.Instances.UI;
 using NetBlox.Runtime;
@@ -24,12 +25,25 @@ public class UserInputService : Instance
     private Dictionary<KeyboardKey, bool> Keyboard = [];
     private Dictionary<KeyCode, InputObject> CachedInputObjects = [];
 
+    private Mouse? playerMouse;
+
     public const ulong NETWORK_CONSTANT_ID = 22;
 
     private TextBox? focusedTextBox;
 
     public UserInputService(ulong id, GameManager gameManager) : base(NETWORK_CONSTANT_ID, gameManager)
     {
+    }
+
+    public Mouse? TryGetMouse()
+    {
+        if (GameManager.NetworkMode == Network.NetworkMode.Server)
+            return null;
+
+        if (playerMouse == null)
+            playerMouse = GameManager.GameRegistry.Construct<Mouse>();
+        playerMouse.ParentLocked = true;
+        return playerMouse;
     }
 
     private InputObject GetInputObjectForKeyCode(KeyCode code)
@@ -84,6 +98,22 @@ public class UserInputService : Instance
     }
     public void HandleInput()
     {
+        if (Raylib.IsMouseButtonReleased(MouseButton.Left))
+            playerMouse?.Button1Up.Fire([]);
+        else if (Raylib.IsMouseButtonPressed(MouseButton.Left))
+            playerMouse?.Button1Down.Fire([]);
+
+        if (Raylib.IsMouseButtonReleased(MouseButton.Right))
+            playerMouse?.Button2Up.Fire([]);
+        else if (Raylib.IsMouseButtonPressed(MouseButton.Right))
+            playerMouse?.Button2Down.Fire([]);
+
+        Vector2 vector2 = Raylib.GetMouseWheelMoveV();
+        if (vector2.Y > 0)
+            playerMouse?.WheelForward.Fire([]);
+        else if (vector2.Y < 0)
+            playerMouse?.WheelBackward.Fire([]);
+
         for (int i = 0; i < (int)KeyboardKey.End; i++)
         {
             KeyboardKey keyboardKey = (KeyboardKey)i;

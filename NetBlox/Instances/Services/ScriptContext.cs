@@ -233,6 +233,7 @@ public class ScriptContext : Instance
         Vector3Bridge.Setup(GameManager);
         Vector2Bridge.Setup(GameManager);
         Color3Bridge.Setup(GameManager);
+        RayBridge.Setup(GameManager);
         UDimBridge.Setup(GameManager);
         UDim2Bridge.Setup(GameManager);
         BrickColorBridge.Setup(GameManager);

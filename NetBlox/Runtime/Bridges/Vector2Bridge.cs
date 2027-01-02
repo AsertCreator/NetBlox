@@ -12,6 +12,7 @@ public static class Vector2Bridge
         public string Name => nameof(Vector2);
         public Type Type => typeof(Vector2);
         public Vector2 Value;
+        public UserData? UserData;
         public GameManager GameManager;
 
         public Vector2Descriptor(GameManager gm, Vector2 value)
@@ -45,15 +46,23 @@ public static class Vector2Bridge
                 switch (index.String)
                 {
                     case "X":
+                    {
                         if (value.Type != DataType.Number)
                             throw new ScriptRuntimeException("X is supposed to be number");
+                        object oldValue = Value;
                         Value.X = (float)value.Number;
+                        GameManager.LocalRuntimeCache.Update(nameof(Vector3Bridge), UserData!, Value, oldValue);
                         return true;
+                    }
                     case "Y":
+                    {
                         if (value.Type != DataType.Number)
                             throw new ScriptRuntimeException("Y is supposed to be number");
+                        object oldValue = Value;
                         Value.Y = (float)value.Number;
+                        GameManager.LocalRuntimeCache.Update(nameof(Vector3Bridge), UserData!, Value, oldValue);
                         return true;
+                    }
                     case "Magnitude":
                         throw new ScriptRuntimeException("Magnitude is read-only");
                 }
@@ -179,6 +188,7 @@ public static class Vector2Bridge
 
         var obj = new Vector2Descriptor(gameManager, value);
         userData = UserData.Create(obj, obj).UserData;
+        obj.UserData = userData;
 
         gameManager.LocalRuntimeCache.PutToCache(nameof(Vector2Bridge), value, userData);
 

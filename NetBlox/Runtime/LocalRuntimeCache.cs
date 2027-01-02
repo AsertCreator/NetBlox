@@ -34,4 +34,11 @@ public class LocalRuntimeCache
     {
         thePainItself[(tag, value)] = new WeakReference<UserData>(userData);
     }
+    public void Update(string tag, UserData data, object oldValue, object newValue)
+    {
+        if (thePainItself.TryGetValue((tag, newValue), out WeakReference<UserData>? userDataRef))
+            userDataRef.SetTarget(data);
+        else
+            thePainItself[(tag, newValue)] = new WeakReference<UserData>(data);
+    }
 }

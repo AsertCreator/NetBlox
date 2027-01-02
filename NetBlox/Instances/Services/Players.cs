@@ -57,13 +57,7 @@ public class Players : Instance
 
         Player player = CreatePlayer(-Random.Shared.Next() - 1, "");
 
-        StarterGui starterGui = Root.GetService<StarterGui>();
-        PlayerGui playerGui = GameManager.GameRegistry.Construct<PlayerGui>();
-        playerGui.Parent = player;
-        
-        Instance[] guiChildren = starterGui.GetChildren();
-        for (int i = 0; i < guiChildren.Length; i++)
-            guiChildren[i].Clone()?.Parent = playerGui;
+        player.InitializeContents();
 
         GameManager.GameScheduler.EndTracedSecurityOverride();
 

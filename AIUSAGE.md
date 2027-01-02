@@ -27,7 +27,10 @@ The core and foundation of NetBlox is entirely human-written (original author [A
 | Networking (server)             | No           | No        |                                              |
 | Networking (client)             | No           | No        |                                              |
 | Networking (replication)        | No           | No        |                                              |
-| Rendering (default pipeline)    | Yes          | No        | AI was used to figure out shadowmaps, find slow spots in the code, write decal support, help with hooking up textures, normal maps. |
+| Rendering (default pipeline - shadows)         | Yes          | No        | AI was used to figure out shadowmaps and related shaders        |
+| Rendering (default pipeline - decals)          | Yes          | No        | AI was used to figure out decal rendering.                      |
+| Rendering (default pipeline - texture binding) | Yes          | Yes       | AI was used to figure out the texture binding mechanism. Fully. |
+| Rendering (default pipeline - normal maps)     | Yes          | No        | AI was used to figure out how normal maps should work.          |
 | Rendering (debug & auxiliary)   | No*          | No        | Some auxiliary viewports derive functionality from the default pipeline, which is written with AI assistance |
 | Rendering (shaders)             | Yes          | No        | Shaders related to shadowmapping were written with AI assistance |
 | Rendering (frustum culling)     | Yes          | No        | AI was used to figure out frustum calculation |

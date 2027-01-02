@@ -3,6 +3,7 @@ using MoonSharp.Interpreter;
 using NetBlox.Instances;
 using NetBlox.Instances.Parts;
 using NetBlox.Instances.Services;
+using NetBlox.Instances.UI;
 using NetBlox.Runtime;
 using NetBlox.Runtime.Bridges;
 using NetBlox.Structs;
@@ -111,10 +112,42 @@ public class Player : Instance
         }
     }
 
+    public void InitializeContents()
+    {
+        StarterGui starterGui = GameManager.RootModel.GetService<StarterGui>();
+        StarterPack starterPack = GameManager.RootModel.GetService<StarterPack>();
+        PlayerGui playerGui = GameManager.GameRegistry.Construct<PlayerGui>();
+        playerGui.Parent = this;
+
+        Backpack backpack = GameManager.GameRegistry.Construct<Backpack>();
+        backpack.Parent = this;
+
+        Instance[] toolChildren = starterPack.GetChildren();
+        for (int i = 0; i < toolChildren.Length; i++)
+            toolChildren[i].Clone()?.Parent = backpack;
+        
+        Instance[] guiChildren = starterGui.GetChildren();
+        for (int i = 0; i < guiChildren.Length; i++)
+            guiChildren[i].Clone()?.Parent = playerGui;
+    }
+
     [ScriptCallable(RequiredLevel = SimpleSecurityCapabilityLevel.LocalUser)]
     public BrickColor GetPlayerColor()
     {
         return BrickColor.AllBrickColors[Math.Abs(UserId) % BrickColor.AllBrickColors.Length];
+    }
+    [ScriptCallable(RequiredLevel = SimpleSecurityCapabilityLevel.LocalUser)]
+    public Mouse? GetMouse()
+    {
+        Players players = Root.GetService<Players>();
+        UserInputService userInputService = Root.GetService<UserInputService>();
+
+        if (GameManager.NetworkMode == NetworkMode.Server)
+            throw new InvalidOperationException("Cannot use GetMouse on server!");
+        if (players.LocalPlayer != this)
+            throw new InvalidOperationException("Cannot use GetMouse on a Player instance that isn't the LocalPlayer!");
+
+        return userInputService.TryGetMouse();
     }
 
     public void NotifyCharacterMovement(CoordinateFrame coordinateFrame)
